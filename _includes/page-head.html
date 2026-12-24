@@ -1,14 +1,12 @@
 {% if page.url == '/' %}
 <section class="hero">
+  <img class="hero-photo" src="{{ site.baseurl }}/assets/img/My/family.jpg" width="1200" height="900" alt="{{ site.author }}의 가족 사진">
   <div class="hero-me">
-    <img src="{{ site.baseurl }}/assets/img/{{ site.author-img }}" alt="{{ site.author }}">
-    <div><h1>{{ site.author }}</h1><p>{{ site.about-author }}</p></div>
+    <h1>{{ site.author }}</h1>
+    <p>{{ site.about-author }}</p>
+    <p class="hero-links"><a href="https://github.com/{{ site.social-github }}">GitHub</a><a href="https://www.linkedin.com/in/{{ site.social-linkedin }}">LinkedIn</a><a href="mailto:{{ site.social-email }}">Email</a></p>
   </div>
-  <svg class="bell" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true">
-    <path class="b1" d="M0 146C150 146 200 122 240 64 262 32 280 10 300 10s38 22 60 54c40 58 90 82 240 82V150H0z"/>
-    <path class="b2" d="M240 64C262 32 280 10 300 10s38 22 60 54V150H240z"/>
-    <path class="b3" vector-effect="non-scaling-stroke" d="M0 146C150 146 200 122 240 64 262 32 280 10 300 10s38 22 60 54c40 58 90 82 240 82"/>
-  </svg>
+  {% include bell.html %}
 </section>
 {% elsif paginator.page > 1 %}
 <header class="cat-head"><h1>전체 글</h1><p>{{ paginator.page }}번째 페이지</p></header>
