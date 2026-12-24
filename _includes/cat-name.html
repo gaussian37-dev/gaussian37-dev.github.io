@@ -1,0 +1,7 @@
+{%- comment -%} math-la 같은 카테고리를 메뉴 이름으로 바꿈 {%- endcomment -%}
+{%- assign cn = '' -%}{%- assign cu = '' -%}{%- assign cs = '' -%}
+{%- assign sid = include.cat | split: '-' | first -%}
+{%- for section in site.data.menu -%}{%- if section.id != sid -%}{%- continue -%}{%- endif -%}{%- for item in section.items -%}{%- if item.url -%}
+{%- assign ck = item.url | split: '/' | join: '-' | remove_first: '-' -%}
+{%- if ck == include.cat -%}{%- assign cn = item.title -%}{%- assign cu = item.url -%}{%- assign cs = section.title -%}{%- endif -%}
+{%- endif -%}{%- endfor -%}{%- endfor -%}

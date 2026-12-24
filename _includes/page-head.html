@@ -1,0 +1,29 @@
+{% if page.url == '/' %}
+<section class="hero">
+  <div class="hero-me">
+    <img src="{{ site.baseurl }}/assets/img/{{ site.author-img }}" alt="{{ site.author }}">
+    <div><h1>{{ site.author }}</h1><p>{{ site.about-author }}</p></div>
+  </div>
+  <svg class="bell" viewBox="0 0 600 150" preserveAspectRatio="none" aria-hidden="true">
+    <path class="b1" d="M0 146C150 146 200 122 240 64 262 32 280 10 300 10s38 22 60 54c40 58 90 82 240 82V150H0z"/>
+    <path class="b2" d="M240 64C262 32 280 10 300 10s38 22 60 54V150H240z"/>
+    <path class="b3" vector-effect="non-scaling-stroke" d="M0 146C150 146 200 122 240 64 262 32 280 10 300 10s38 22 60 54c40 58 90 82 240 82"/>
+  </svg>
+</section>
+{% elsif paginator.page > 1 %}
+<header class="cat-head"><h1>전체 글</h1><p>{{ paginator.page }}번째 페이지</p></header>
+{% elsif page.layout == 'main' and page.title == nil and page.url != '/' %}
+  {% assign key = page.url | split: '/' | join: '-' | remove_first: '-' %}
+  {% include cat-name.html cat=key %}
+  {% if cn != '' %}
+  {% assign list = site.categories[key] %}{% assign toc = nil %}
+  {% for p in list %}{% if p.url contains '-table' %}{% assign toc = p %}{% endif %}{% endfor %}
+  <header class="cat-head">
+    <p class="crumb">{{ cs }}</p>
+    <h1>{{ cn | escape }}</h1>
+    <p>글 {% if toc %}{{ list.size | minus: 1 }}{% else %}{{ list.size }}{% endif %}개{% if toc %}<a class="btn" href="{{ toc.url | prepend: site.baseurl }}">주제별 목차 보기</a>{% endif %}</p>
+  </header>
+  {% else %}
+  <header class="cat-head"><h1>{{ page.url | split: '/' | join: ' ' | strip }}</h1></header>
+  {% endif %}
+{% endif %}

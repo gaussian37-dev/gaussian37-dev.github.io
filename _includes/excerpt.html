@@ -1,0 +1,8 @@
+{%- comment -%} 참조, 목차, 링크 줄을 건너뛰고 실제 설명이 시작되는 문장을 고름 {%- endcomment -%}
+{%- assign ex = '' -%}{%- assign parts = include.post.content | split: '<li>' -%}
+{%- for part in parts offset:1 limit:16 -%}
+{%- assign t = part | split: '</li>' | first | strip_html | strip_newlines | strip -%}
+{%- if t.size < 28 or t contains '참조' or t contains 'http' or t contains '목차' or t contains '사전 지식' or t contains '출처' or t contains '링크 :' or t contains '논문 :' or t contains '\(' or t contains '\[' -%}{%- continue -%}{%- endif -%}
+{%- assign ex = t -%}{%- break -%}
+{%- endfor -%}
+{{- ex | truncate: 130 -}}

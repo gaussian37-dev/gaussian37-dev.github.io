@@ -1,0 +1,33 @@
+---
+layout: main
+---
+{% assign cat = page.categories | first %}{% include cat-name.html cat=cat %}
+{% assign y = page.date | date: '%Y' | plus: 0 %}
+<article class="article-page">
+  <header class="header-page">
+    {% if cn != '' %}<p class="crumb"><span>{{ cs }}</span><a href="{{ cu | prepend: site.baseurl }}">{{ cn | escape }}</a></p>{% endif %}
+    <h1 class="page-title">{{ page.title }}</h1>
+    {% if y > 2010 %}<p class="page-date"><time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%Y년 %-m월 %-d일' }}</time></p>{% endif %}
+  </header>
+  <div class="article-grid">
+    <aside class="toc" id="toc" aria-label="이 글의 목차" hidden></aside>
+    <div class="wrap-content">
+      {{ content | replace: '<p><br /></p>', '' }}
+    </div>
+  </div>
+  <footer class="page-footer">
+    {% if page.tags.size > 0 %}<div class="page-tag">{% for tag in page.tags %}<a href="{{ site.baseurl }}/tags/#{{ tag | cgi_escape }}">{{ tag }}</a>{% endfor %}</div>{% endif %}
+    <div class="page-share">
+      <button type="button" id="copy-link">주소 복사</button>
+      <a href="https://twitter.com/intent/tweet?text={{ page.title | cgi_escape }}&amp;url={{ site.url }}{{ page.url }}" rel="nofollow">X에 공유</a>
+      <a href="https://facebook.com/sharer.php?u={{ site.url }}{{ page.url }}" rel="nofollow">Facebook에 공유</a>
+    </div>
+    {% assign newer = nil %}{% assign older = nil %}{% assign hit = false %}
+    {% for p in site.categories[cat] %}{% if p.url contains '-table' %}{% continue %}{% endif %}{% if hit %}{% assign older = p %}{% break %}{% endif %}{% if p.url == page.url %}{% assign hit = true %}{% else %}{% assign newer = p %}{% endif %}{% endfor %}
+    {% if hit %}<nav class="near" aria-label="같은 주제의 글">
+      {% if older %}<a href="{{ older.url | prepend: site.baseurl }}"><span>같은 주제 이전 글</span>{{ older.title }}</a>{% endif %}
+      {% if newer %}<a class="next" href="{{ newer.url | prepend: site.baseurl }}"><span>같은 주제 다음 글</span>{{ newer.title }}</a>{% endif %}
+    </nav>{% endif %}
+  </footer>
+  <div class="comments">{% include disqus.html %}</div>
+</article>

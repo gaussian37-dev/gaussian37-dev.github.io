@@ -1,0 +1,26 @@
+---
+layout: default
+---
+<a class="skip" href="#content">본문으로 바로가기</a>
+{% include categories.html %}
+<div class="shell">
+  <main id="content" class="content-box">
+    {% include page-head.html %}
+    {{ content }}
+  </main>
+</div>
+<footer class="foot">
+  <div class="foot-in">
+    <span>&copy; {{ site.time | date: '%Y' }} {{ site.author }}</span>
+    <nav aria-label="연락처">
+      <a href="https://github.com/{{ site.social-github }}">GitHub</a>
+      <a href="https://www.linkedin.com/in/{{ site.social-linkedin }}">LinkedIn</a>
+      <a href="https://facebook.com/{{ site.social-facebook }}">Facebook</a>
+      <a href="mailto:{{ site.social-email }}">Email</a>
+    </nav>
+  </div>
+</footer>
+{% include search.html %}
+<script src="{{ site.baseurl }}/assets/js/menu.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ site.baseurl }}/assets/js/search.js?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ site.baseurl }}/assets/js/theme.js?v={{ site.time | date: '%s' }}" defer></script>

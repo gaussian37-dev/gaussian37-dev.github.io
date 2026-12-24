@@ -1,0 +1,18 @@
+---
+layout: main
+title: Tags
+permalink: /tags/
+---
+{% capture site_tags %}{% for tag in site.tags %}{{ tag | first }}{% unless forloop.last %},{% endunless %}{% endfor %}{% endcapture %}
+{% assign tag_words = site_tags | split: ',' | sort_natural %}
+<section class="blog-tags">
+  <header class="cat-head"><h1>태그</h1><p>태그 {{ tag_words.size }}개</p></header>
+  <input type="search" id="tag-filter" placeholder="태그 찾기" aria-label="태그 찾기" autocomplete="off">
+  <ul class="tags" id="tag-list">{% for word in tag_words %}
+    <li><a href="#{{ word | cgi_escape }}" data-tag="{{ word | escape }}" data-n="{{ site.tags[word].size }}">{{ word }}<span>{{ site.tags[word].size }}</span></a></li>{% endfor %}
+  </ul>
+  {% for word in tag_words %}<section class="tag-group" data-tag="{{ word | escape }}">
+    <h2 id="{{ word | cgi_escape }}">{{ word }}</h2>
+    <ul>{% for post in site.tags[word] %}{% assign y = post.date | date: '%Y' | plus: 0 %}<li><a href="{{ post.url | prepend: site.baseurl }}">{{ post.title }}</a>{% if y > 2010 %}<time>{{ post.date | date: '%Y.%m.%d' }}</time>{% endif %}</li>{% endfor %}</ul>
+  </section>{% endfor %}
+</section>

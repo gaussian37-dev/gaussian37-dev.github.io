@@ -1,0 +1,5 @@
+<nav class="pagination" aria-label="페이지">
+  {% if paginator.previous_page %}<a href="{{ site.baseurl }}{% if paginator.previous_page == 1 %}/{% else %}/page/{{ paginator.previous_page }}/{% endif %}">이전</a>{% else %}<span></span>{% endif %}
+  <span>{{ paginator.page }} / {{ paginator.total_pages }}</span>
+  {% if paginator.next_page %}<a href="{{ site.baseurl }}/page/{{ paginator.next_page }}/">다음</a>{% else %}<span></span>{% endif %}
+</nav>

@@ -1,0 +1,44 @@
+{% comment %} 메뉴 항목은 _data/menu.yml 에서 수정합니다. {% endcomment %}
+{% if page.categories %}
+  {% assign current_section = page.categories | first | split: '-' | first %}
+{% else %}
+  {% assign url_parts = page.url | split: '/' %}
+  {% assign current_section = url_parts[1] %}
+{% endif %}
+<header class="top category-box">
+<nav class="navbar" aria-label="카테고리">
+    <a class="brand" href="{{ site.baseurl }}/">{% include mark.html %}<span>{{ site.title }}</span></a>
+    <button class="navbar-toggler" type="button" id="menu-toggle"
+            aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="메뉴 열기">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <button class="search-open" type="button" id="search-open" aria-label="글 검색" title="글 검색 (/)">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 16l5 5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="search-open-label">검색</span>
+    </button>
+    <button class="theme-toggle" type="button" id="theme-toggle" aria-label="어두운 화면으로 바꾸기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarSupportedContent">
+        <ul class="navbar-nav mr-auto" id="navbar-row">
+            <li class="nav-item{% if page.url == '/' %} active{% endif %}">
+                <a class="nav-link" href="{{ site.baseurl }}/">전체 글</a>
+            </li>
+            {% for section in site.data.menu %}
+            <li class="nav-item dropdown{% if section.id == current_section %} active{% endif %}">
+                <button class="nav-link dropdown-toggle" type="button" id="{{ section.id }}-toggle"
+                        data-section="{{ section.id }}" aria-expanded="false" aria-controls="{{ section.id }}-dropdown">
+                    {{ section.title }}
+                </button>
+                <div class="dropdown-menu" aria-labelledby="{{ section.id }}-toggle" id="{{ section.id }}-dropdown">
+                    {% for item in section.items %}{% if item.divider %}
+                    <div class="dropdown-divider"></div>
+                    {% else %}
+                    <a class="dropdown-item" href="{{ item.url | prepend: site.baseurl }}">{{ item.title | escape }}</a>
+                    {% endif %}{% endfor %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</nav>
+</header>
