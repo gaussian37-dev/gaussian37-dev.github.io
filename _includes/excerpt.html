@@ -5,4 +5,6 @@
 {%- if t.size < 28 or t contains '참조' or t contains 'http' or t contains '목차' or t contains '사전 지식' or t contains '출처' or t contains '링크 :' or t contains '논문 :' or t contains '\(' or t contains '\[' -%}{%- continue -%}{%- endif -%}
 {%- assign ex = t -%}{%- break -%}
 {%- endfor -%}
+{%- comment -%} 머리말에 summary 를 적으면 그 문장을 그대로 씀 {%- endcomment -%}
+{%- if include.post.summary -%}{%- assign ex = include.post.summary -%}{%- endif -%}
 {{- ex | truncate: 130 -}}

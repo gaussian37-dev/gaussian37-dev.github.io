@@ -135,6 +135,7 @@ h1,h2,h3,h4{line-height:1.35;letter-spacing:-.015em;text-wrap:pretty}
 /* 나와 우리 가족의 이야기: 넓은 화면은 2열, 좁은 화면은 탭 */
 .article-grid.wide{grid-template-columns:minmax(0,1fr)}.wide .toc{display:none}
 .records{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 56px;align-items:start}
+.story-intro{max-width:760px;margin-bottom:44px!important}.story-intro p{margin:0 0 18px}.story-sign{color:var(--dim);text-align:right}
 .record-tabs{display:none}
 .records .record-column>h2{position:sticky;top:60px;z-index:1;margin:0;padding:14px 0 12px;border-bottom:2px solid var(--ink);background:var(--bg);font-size:22px}
 .record{padding:24px 0;border-bottom:1px solid var(--line)}
