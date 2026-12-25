@@ -29,6 +29,10 @@ plugins:
   - jekyll-paginate
   - jemoji
 
+# 첫 화면 맨 위에 고정할 글 1개. 글 주소를 적으면 날짜와 상관없이 맨 위에 나옵니다.
+# 예: pinned: /ml-rl-concept/   비우면 고정하지 않음
+pinned:
+
 paginate: 10
 paginate_path: "/page/:num"
 

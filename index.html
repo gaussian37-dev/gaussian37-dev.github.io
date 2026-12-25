@@ -1,5 +1,12 @@
 ---
 layout: main
 ---
-{% include list.html posts=paginator.posts %}
+{% comment %} 고정할 글은 _config.yml 의 pinned 에서 정합니다. {% endcomment %}
+{% assign pinned_url = '' %}
+{% if site.pinned and paginator.page == 1 %}
+{% assign pinned_url = site.pinned | remove: site.url | remove: '/' | prepend: '/' | append: '/' %}
+{% assign pinned_posts = site.posts | where: 'url', pinned_url %}
+{% if pinned_posts.size > 0 %}{% include list.html posts=pinned_posts pinned=true %}{% endif %}
+{% endif %}
+{% include list.html posts=paginator.posts skip=pinned_url %}
 {% include pagination.html %}
