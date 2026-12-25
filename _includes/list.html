@@ -1,10 +1,10 @@
 <div class="posts">
-{% for post in include.posts %}{% if post.url contains '-table' and page.url != '/' %}{% continue %}{% endif %}
+{% for post in include.posts %}{% if post.url contains '-table' and page.url != '/' %}{% continue %}{% endif %}{% if include.skip == post.url %}{% continue %}{% endif %}
 {% assign cat = post.categories | first %}{% include cat-name.html cat=cat %}
 <article class="post">
   <a class="post-thumbnail" href="{{ post.url | prepend: site.baseurl }}" tabindex="-1" aria-hidden="true">{% if post.img %}<img src="{{ '/assets/img/' | prepend: site.baseurl | append: post.img }}" alt="" loading="lazy">{% endif %}</a>
   <div class="post-content">
-    <p class="post-meta">{% if cn != '' %}<span class="post-cat">{% if cn == 'Concept' or cn == 'ETC' %}{{ cs }} {% endif %}{{ cn | escape }}</span>{% endif %}{% assign y = post.date | date: '%Y' | plus: 0 %}{% if y > 2010 %}<time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: '%Y.%m.%d' }}</time>{% endif %}</p>
+    <p class="post-meta">{% if include.pinned %}<span class="post-pin">고정</span>{% endif %}{% if cn != '' %}<span class="post-cat">{% if cn != cs %}{% if cn == 'Concept' or cn == 'ETC' %}{{ cs }} {% endif %}{% endif %}{{ cn | escape }}</span>{% endif %}{% assign y = post.date | date: '%Y' | plus: 0 %}{% if y > 2010 %}<time datetime="{{ post.date | date: '%Y-%m-%d' }}">{{ post.date | date: '%Y.%m.%d' }}</time>{% endif %}</p>
     <h2 class="post-title"><a href="{{ post.url | prepend: site.baseurl }}">{{ post.title }}</a></h2>
     <p class="post-excerpt">{% include excerpt.html post=post %}</p>
   </div>

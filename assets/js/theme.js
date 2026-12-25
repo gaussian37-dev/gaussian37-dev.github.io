@@ -75,6 +75,30 @@
   var share = $('copy-link');
   if (share) share.addEventListener('click', function () { copy(location.href, share); });
 
+  // 나와 우리 가족의 이야기: 좁은 화면에서 탭으로 전환. 주소 끝에 #family 를 붙이면 가족 기록이 먼저 보임
+  var records = $('records');
+  if (records) {
+    var tabs = records.querySelectorAll('[data-tab]');
+    var show = function (name) {
+      records.dataset.show = name;
+      tabs.forEach(function (t) { t.setAttribute('aria-pressed', String(t.dataset.tab === name)); });
+    };
+    records.classList.add('tabs-on');
+    tabs.forEach(function (t) {
+      t.addEventListener('click', function () {
+        show(t.dataset.tab);
+        // 아래쪽을 읽다가 바꾸면 새로 고른 기록의 맨 위부터 보이게 함
+        if (records.getBoundingClientRect().top < 60) scrollTo({ top: records.getBoundingClientRect().top + scrollY - 60, behavior: 'instant' });
+      });
+    });
+    var fromAddress = function () {
+      var name = location.hash.slice(1);
+      if (name === 'me' || name === 'family') show(name);
+    };
+    fromAddress();
+    addEventListener('hashchange', fromAddress);
+  }
+
   // 태그 페이지: 고른 태그의 글만 표시
   var tags = $('tag-list');
   if (tags) {

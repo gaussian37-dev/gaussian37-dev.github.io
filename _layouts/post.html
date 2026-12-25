@@ -5,11 +5,11 @@ layout: main
 {% assign y = page.date | date: '%Y' | plus: 0 %}
 <article class="article-page">
   <header class="header-page">
-    {% if cn != '' %}<p class="crumb"><span>{{ cs }}</span><a href="{{ cu | prepend: site.baseurl }}">{{ cn | escape }}</a></p>{% endif %}
+    {% if cn != '' %}<p class="crumb">{% if cs != cn %}<span>{{ cs }}</span>{% endif %}<a href="{{ cu | prepend: site.baseurl }}">{{ cn | escape }}</a></p>{% endif %}
     <h1 class="page-title">{{ page.title }}</h1>
     {% if y > 2010 %}<p class="page-date"><time datetime="{{ page.date | date: '%Y-%m-%d' }}">{{ page.date | date: '%Y년 %-m월 %-d일' }}</time></p>{% endif %}
   </header>
-  <div class="article-grid">
+  <div class="article-grid{% if page.wide %} wide{% endif %}">
     <aside class="toc" id="toc" aria-label="이 글의 목차" hidden></aside>
     <div class="wrap-content">
       {{ content | replace: '<p><br /></p>', '' }}

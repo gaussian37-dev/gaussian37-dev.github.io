@@ -1,0 +1,12 @@
+{%- assign folder = '_records/' | append: include.id | append: '/' -%}{%- assign count = 0 -%}
+<section class="record-column" id="{{ include.id }}">
+<h2>{{ include.title }}</h2>
+{% for record in records %}{% unless record.relative_path contains folder %}{% continue %}{% endunless %}{% assign count = count | plus: 1 %}
+<article class="record">
+<time datetime="{{ record.date | date: '%Y-%m-%d' }}">{{ record.date | date: '%Y.%m.%d' }}</time>
+<h3>{{ record.title | escape }}</h3>
+{{ record.content | markdownify }}
+</article>
+{% endfor %}
+{% if count == 0 %}<p class="record-empty">아직 기록이 없습니다.</p>{% endif %}
+</section>
