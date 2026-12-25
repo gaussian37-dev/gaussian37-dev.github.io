@@ -1,0 +1,24 @@
+---
+layout: post
+title: 나와 우리 가족의 이야기
+date: 2026-12-25 00:00:00
+img: My/family.jpg
+categories: [etc-etc]
+tags: [일기, 기록, 가족]
+wide: true
+---
+{% comment %}
+기록을 추가하는 방법: 기록 하나에 파일 하나를 만듭니다. 날짜가 최근인 기록이 자동으로 위에 나옵니다.
+
+  나의 이야기        _records/me/2026-12-25-아무이름.md
+  우리 가족의 이야기  _records/family/2026-12-25-아무이름.md
+
+파일 내용은 이렇게 씁니다. 본문은 블로그 글과 같은 마크다운입니다.
+
+  ---
+  title: "기록 제목"
+  ---
+  본문
+{% endcomment %}
+<ul><li>나에 대한 기록과 일기, 새로 알게 된 정보, 그리고 우리 가족의 이야기를 남기는 글입니다.</li></ul>
+{% include records.html %}

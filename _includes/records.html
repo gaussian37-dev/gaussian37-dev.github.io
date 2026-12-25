@@ -1,0 +1,6 @@
+{%- assign records = site.records | sort: 'date' | reverse -%}
+<div class="records" id="records" data-show="me">
+<div class="record-tabs" role="group" aria-label="볼 이야기 고르기"><button type="button" data-tab="me" aria-pressed="true">나의 이야기</button><button type="button" data-tab="family" aria-pressed="false">우리 가족의 이야기</button></div>
+{% include record-column.html id='me' title='나의 이야기' %}
+{% include record-column.html id='family' title='우리 가족의 이야기' %}
+</div>

@@ -31,7 +31,12 @@ plugins:
 
 # 첫 화면 맨 위에 고정할 글 1개. 글 주소를 적으면 날짜와 상관없이 맨 위에 나옵니다.
 # 예: pinned: /ml-rl-concept/   비우면 고정하지 않음
-pinned:
+pinned: /etc-etc-family_story/
+
+# "나와 우리 가족의 이야기" 글에 들어가는 기록. _records/me 와 _records/family 에 파일을 추가합니다.
+collections:
+  records:
+    output: false
 
 paginate: 10
 paginate_path: "/page/:num"
