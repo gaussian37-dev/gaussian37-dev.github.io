@@ -1069,6 +1069,11 @@ class ESKF:
 <br>
 
 - 네모는 출발점, 세모는 도착점입니다. 여기서 `IMU만`은 GNSS + IMU와 똑같은 필터에서 GNSS 갱신만 모두 뺀 것입니다. 정차(ZUPT)와 차량 제약(NHC)은 그대로 사용합니다.
+- 아래 지도에서 세 방식을 켜고 끄거나 시각을 옮기며 직접 비교해 볼 수 있습니다. `터널` 버튼을 누르면 GNSS가 끊긴 구간으로 이동합니다.
+
+<br>
+<center><iframe src="../assets/img/autodrive/ose/gnss_ins_smartphone/track_map.html" title="위성지도 위에서 GNSS만, IMU만, GNSS + IMU 궤적 비교" width="100%" height="680" style="border:0" loading="lazy"></iframe></center>
+<br>
 
 <br>
 
