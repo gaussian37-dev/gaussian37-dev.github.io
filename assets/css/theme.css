@@ -142,6 +142,7 @@ h1,h2,h3,h4{line-height:1.35;letter-spacing:-.015em;text-wrap:pretty}
 .record time{color:var(--dim);font-size:14px}
 .record>h3{margin:2px 0 10px}
 .record>p{margin:0 0 14px}.record>:last-child{margin-bottom:0}
+.record-photos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.record-photos .wide-photo{grid-column:1/-1}.record-photos img{display:block;width:100%}
 .record-empty{margin:24px 0;color:var(--dim)}
 
 /* 코드 색 */
