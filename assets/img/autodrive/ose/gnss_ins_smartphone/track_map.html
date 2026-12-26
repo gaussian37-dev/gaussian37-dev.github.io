@@ -80,7 +80,7 @@ function show(k){
   M.gnss.setStyle({opacity:ok?1:.0,fillOpacity:ok?1:0});
   $('d-gnss').textContent=ok?'기준':'끊김';$('d-imu').textContent=ok?fmt(dist(I[k],g)):'–';$('d-fused').textContent=ok?fmt(dist(F[k],g)):'–';
   $('clock').textContent='출발 후 '+Math.floor(T/60)+':'+('0'+Math.floor(T%60)).slice(-2);s.setAttribute('aria-valuetext',$('clock').textContent);
-  $('msg').textContent=!ok?(t>D.tunnel[0]&&t<D.tunnel[1]?'터널 안이라 GNSS가 없습니다. 비교 기준이 없어 거리를 표시하지 않습니다.':'정확도가 나쁜 GNSS 측위를 제외한 구간입니다.'):'숫자는 폰 GNSS와의 수평 거리입니다. 폰 GNSS는 참값이 아니라 비교 기준입니다.';
+  $('msg').textContent=!ok?(t>D.tunnel[0]&&t<D.tunnel[1]?'터널 안이라 GNSS가 없습니다. 비교 기준이 없어 거리를 표시하지 않습니다.':'정확도가 나쁜 GNSS 측위를 제외한 구간입니다.'):'숫자는 폰 GNSS와의 수평 거리입니다. 폰 GNSS는 ground truth가 아니라 비교 기준입니다.';
 }
 function apply(){order.forEach(function(k){map.removeLayer(V[k])});order.forEach(function(k){if($('c-'+k).checked)V[k].addTo(map)})}
 order.forEach(function(k){$('c-'+k).addEventListener('change',apply)});
