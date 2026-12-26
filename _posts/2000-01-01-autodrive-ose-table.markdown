@@ -29,6 +29,7 @@ tags: [칼만 필터, kalman filter. bayes filter, particle filter, optimal stat
 - [Unscented Kalman Filter (무향 칼만 필터)]()
 - [Particle Filter (파티클 필터)]()
 - [Vehicle Dynamics와 Bicycle Model](https://gaussian37.io/autodrive-ose-vehicle_dynamics_and_bicycle_model/)
+- [스마트폰 IMU와 GNSS로 만드는 GNSS/INS 결합 항법](https://gaussian37.io/autodrive-ose-gnss_ins_smartphone/)
 
 <br>
 
