@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>독립 변수의 변환 x(αt+β)</title>
+<style>
+:root{--bg:#ffffff;--text:#1f1f1d;--sub:#5f5e5a;--muted:#9a998f;--line:#d3d1c7;--purple:#7F77DD;--purpleD:#534AB7;--teal:#1D9E75;--tealD:#0F6E56;--red:#E24B4A;--hl:#D85A30;}
+:root{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#121417;--text:#e8e9ec;--sub:#b4b8c0;--muted:#8d929b;--line:#4a4f58;--purpleD:#AFA9EC;--tealD:#5DCAA5;}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;font-size:14px;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;color:var(--sub)}
+.row>label{min-width:34px}
+sup,sub{line-height:0}
+button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
+button[aria-pressed=true]{border-color:var(--purpleD);color:var(--purpleD);font-weight:600}
+input[type=range]{flex:1;min-width:150px;accent-color:var(--purpleD)}
+.val{min-width:150px;color:var(--text);font-variant-numeric:tabular-nums}
+svg{width:100%;height:auto;display:block;overflow:visible}
+#msg{margin-top:8px;color:var(--text);min-height:3em}
+#msg b{color:var(--purpleD)}
+</style>
+</head>
+<body>
+<div class="row"><button data-a="1" data-b="1">x(t+1)</button><button data-a="-1" data-b="1">x(−t+1)</button><button data-a="1.5" data-b="0">x(1.5t)</button><button data-a="1.5" data-b="1">x(1.5t+1)</button></div>
+<div class="row"><label for="a">α</label><input type="range" id="a" min="-3" max="3" step="0.25" value="1.5"><span class="val" id="ao"></span></div>
+<div class="row"><label for="b">β</label><input type="range" id="b" min="-2" max="2" step="0.25" value="1"><span class="val" id="bo"></span></div>
+<div class="row"><button data-o="0" aria-pressed="true">이동 → 배율·반전</button><button data-o="1" aria-pressed="false">배율·반전 → 같은 β만큼 이동 (흔한 실수)</button></div>
+<svg id="sv" role="img" aria-label="신호의 이동, 반전, 배율을 단계별로 보여주는 그래프"></svg><div id="msg"></div>
+<script>
+(function(){
+/* 블로그의 밝은/어두운 화면 설정을 따라감. 단독으로 열면 기기 설정을 따름 */
+var root=document.documentElement,mq=window.matchMedia('(prefers-color-scheme: dark)'),up=null;
+try{if(window.parent!==window)up=window.parent.document.documentElement;}catch(e){}
+function theme(){root.dataset.theme=(up&&up.dataset.theme)||(mq.matches?'dark':'light');}
+theme();
+var NS='http://www.w3.org/2000/svg',sv=document.getElementById('sv');
+function $(i){return document.getElementById(i);}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function el(t,a,txt){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;sv.appendChild(e);return e;}
+var C={},W=760;
+function colors(){C={text:css('--text'),sub:css('--sub'),muted:css('--muted'),line:css('--line'),p:css('--purple'),pd:css('--purpleD'),t:css('--teal'),td:css('--tealD'),r:css('--red'),h:css('--hl'),bg:css('--bg')};}
+function begin(){colors();W=Math.max(320,Math.min(760,document.body.clientWidth-24));sv.innerHTML='';}
+function size(h){sv.setAttribute('viewBox','0 0 '+W+' '+h);}
+function txt(x,y,s,o){o=o||{};var e=el('text',{x:x,y:y,'font-size':o.s||12,fill:o.c||C.sub,'text-anchor':o.a||'start','font-weight':o.b?600:400},'');String(s).split(/_(Δ|[A-Za-z])/).forEach(function(q,i){if(!q)return;var t=document.createElementNS(NS,'tspan');t.textContent=q;if(i%2){t.setAttribute('dy',3);t.setAttribute('font-size',(o.s||12)*.78);}else if(i)t.setAttribute('dy',-3);e.appendChild(t);});return e;}
+function ln(x1,y1,x2,y2,c,w,d){var a={x1:x1,y1:y1,x2:x2,y2:y2,stroke:c,'stroke-width':w||1};if(d)a['stroke-dasharray']=d;return el('line',a);}
+function arrow(x1,y1,x2,y2,c,w,d){ln(x1,y1,x2,y2,c,w,d);var L=Math.hypot(x2-x1,y2-y1);if(L<6)return;var a=Math.atan2(y2-y1,x2-x1),s=7;el('path',{d:'M'+x2+' '+y2+'L'+(x2-s*Math.cos(a-.42))+' '+(y2-s*Math.sin(a-.42))+'L'+(x2-s*Math.cos(a+.42))+' '+(y2-s*Math.sin(a+.42))+'Z',fill:c});}
+/* 그래프 한 칸: b = {x,y,w,h}, o = {xr,yr,xt,yt,xl,title} */
+function Plot(b,o){
+ this.b=b;this.o=o;var s=this,xr=o.xr,yr=o.yr;
+ this.X=function(v){return b.x+(v-xr[0])/(xr[1]-xr[0])*b.w;};
+ this.Y=function(v){return b.y+b.h-(v-yr[0])/(yr[1]-yr[0])*b.h;};
+ var y0=this.Y(Math.min(Math.max(0,yr[0]),yr[1])),x0=this.X(Math.min(Math.max(0,xr[0]),xr[1]));
+ ln(b.x,y0,b.x+b.w,y0,C.muted,.8);if(!o.noY)ln(x0,b.y,x0,b.y+b.h,C.muted,.8);
+ (o.xt||[]).forEach(function(v){var q=Array.isArray(v)?v:[v,String(v).replace('-','−')];if(q[0]<xr[0]-1e-9||q[0]>xr[1]+1e-9)return;ln(s.X(q[0]),y0-2,s.X(q[0]),y0+3,C.muted,.8);txt(s.X(q[0])+(Math.abs(q[0])<1e-9&&xr[0]<0?-7:0),(o.xb?b.y+b.h:y0)+15,q[1],{s:11,a:'middle',c:C.muted});});
+ (o.yt||[]).forEach(function(v){var q=Array.isArray(v)?v:[v,String(v).replace('-','−')];ln(x0-3,s.Y(q[0]),x0+2,s.Y(q[0]),C.muted,.8);txt((o.yL?b.x-2:x0-6),s.Y(q[0])+4,q[1],{s:11,a:'end',c:C.muted});});
+ if(o.title)txt(b.x,b.y-8,o.title,{s:12.5,c:o.tc||C.sub,b:1});
+ if(o.xl)txt(b.x+b.w+3,y0+4,o.xl,{s:12,c:C.muted});
+}
+Plot.prototype.path=function(p,c,w,d,op){var s=this,yr=this.o.yr,q='',up=true,m=(yr[1]-yr[0])*.02;p.forEach(function(v){if(v===null||!isFinite(v[1])||v[1]>yr[1]+m||v[1]<yr[0]-m){up=true;return;}q+=(up?'M':'L')+s.X(v[0]).toFixed(1)+' '+s.Y(v[1]).toFixed(1);up=false;});var a={d:q,fill:'none',stroke:c,'stroke-width':w||2,'stroke-linejoin':'round',opacity:op||1};if(d)a['stroke-dasharray']=d;if(q)el('path',a);};
+Plot.prototype.fn=function(f,c,w,d,op,r){var x=r||this.o.xr,n=600,p=[];for(var i=0;i<=n;i++){var v=x[0]+(x[1]-x[0])*i/n;p.push([v,f(v)]);}this.path(p,c,w,d,op);};
+Plot.prototype.area=function(f,r,c,op){var n=400,yr=this.o.yr,y0=Math.max(0,yr[0]),q='M'+this.X(r[0])+' '+this.Y(y0);for(var i=0;i<=n;i++){var v=r[0]+(r[1]-r[0])*i/n;q+='L'+this.X(v).toFixed(1)+' '+this.Y(Math.max(yr[0],Math.min(yr[1],f(v)))).toFixed(1);}q+='L'+this.X(r[1])+' '+this.Y(y0)+'Z';el('path',{d:q,fill:c,opacity:op||.2});};
+Plot.prototype.stem=function(n,v,c,o){o=o||{};var yr=this.o.yr,cl=v>yr[1]?yr[1]:v<yr[0]?yr[0]:v,x=this.X(n);ln(x,this.Y(0),x,this.Y(cl),c,o.w||1.8,o.d);if(cl!==v){el('path',{d:v>0?'M'+(x-4)+' '+(this.Y(cl)+5)+'L'+x+' '+(this.Y(cl)-2)+'L'+(x+4)+' '+(this.Y(cl)+5):'M'+(x-4)+' '+(this.Y(cl)-5)+'L'+x+' '+(this.Y(cl)+2)+'L'+(x+4)+' '+(this.Y(cl)-5),fill:'none',stroke:c,'stroke-width':1.6});}else el('circle',{cx:x,cy:this.Y(cl),r:o.r||3.4,fill:o.open?C.bg:c,stroke:c,'stroke-width':1.4});};
+Plot.prototype.dot=function(x,y,c,r){el('circle',{cx:this.X(x),cy:this.Y(y),r:r||4.5,fill:c});};
+Plot.prototype.v=function(x,c,d,w){ln(this.X(x),this.b.y,this.X(x),this.b.y+this.b.h,c,w||1,d||'4 3');};
+function fmt(v,d){var s=(Math.abs(v)<Math.pow(10,-(d===undefined?2:d))/2?0:v).toFixed(d===undefined?2:d);return s.replace('-','−');}
+function press(sel,b){document.querySelectorAll(sel).forEach(function(q){q.setAttribute('aria-pressed',q===b?'true':'false');});}
+function pick(sel,cb){document.querySelectorAll(sel).forEach(function(b){b.addEventListener('click',function(){press(sel,b);cb(b);});});}
+function msg(h){$('msg').innerHTML=h;}
+function range(a,b,s){var r=[];for(var v=a;v<=b+1e-9;v+=s)r.push(+v.toFixed(6));return r;}
+/* 화면 폭, 다크 모드가 바뀌면 다시 그리고 블로그(같은 출처)에서는 iframe 높이를 내용에 맞춤 */
+function run(draw,ids){
+ function go(){draw();fit();}
+ function fit(){try{var f=window.frameElement;if(f){var h=Math.ceil(document.body.getBoundingClientRect().height)+2;if(Math.abs(f.clientHeight-h)>2)f.style.height=h+'px';}}catch(e){}}
+ (ids||[]).forEach(function(i){$(i).addEventListener('input',go);});
+ var lw=0;window.addEventListener('resize',function(){if(document.body.clientWidth!==lw){lw=document.body.clientWidth;go();}});
+ function re(){theme();go();}mq.addEventListener('change',re);if(up)new MutationObserver(re).observe(up,{attributes:true,attributeFilter:['data-theme']});
+ go();return go;
+}
+/* ---------- 실험 ---------- */
+var O=0;function x(t){return t<0||t>2?0:t<=1?1:2-t;}
+function S(v){return (v<0?'− ':'+ ')+Math.abs(v);}
+var go=run(function(){begin();var a=+$('a').value,b=+$('b').value,H=96,G=52;
+ if(a===0){size(120);txt(W/2,60,'α = 0 이면 x(β) 라는 상수가 되어 신호의 모양이 사라집니다.',{a:'middle',s:13});$('ao').textContent='α = 0';$('bo').textContent='β = '+fmt(b);msg('α를 0이 아닌 값으로 옮겨 주세요.');return;}
+ var st=O===0?[function(t){return x(t);},function(t){return x(t+b);},function(t){return x(a*t+b);}]:[function(t){return x(t);},function(t){return x(a*t);},function(t){return x(a*(t+b));}];
+ var A=fmt(a).replace(/\.?0+$/,''),B=S(b),nm=O===0?['① 원래 신호  x(t)','② t 자리에 t '+B+' 을 넣기  →  x(t '+B+')','③ t 자리에 '+A+'t 를 넣기  →  x('+A+'t '+B+')']:['① 원래 신호  x(t)','② t 자리에 '+A+'t 를 넣기  →  x('+A+'t)','③ t 자리에 t '+B+' 을 넣기  →  x('+A+'(t '+B+')) = x('+A+'t '+S(+(a*b).toFixed(4))+')'];
+ var mp=O===0?[function(u){return u;},function(u){return u-b;},function(u){return (u-b)/a;}]:[function(u){return u;},function(u){return u/a;},function(u){return u/a-b;}];
+ var cl=[C.muted,C.t,C.p],pc=[C.h,C.pd,C.td];
+ for(var i=0;i<3;i++){var p=new Plot({x:14,y:26+i*(H+G),w:W-36,h:H},{xr:[-4,4],yr:[0,1.25],xt:range(-4,4,1),yt:[1],xl:'t',title:nm[i],tc:i===2?C.pd:C.sub});
+  var q=[[-4,0]],u=[0,1,2].map(function(z){return [mp[i](z),z];}).sort(function(m,n){return m[0]-n[0];});
+  u.forEach(function(z){if(z[1]===0){if(mp[i](1)>z[0])q.push([z[0],0],[z[0],1]);else q.push([z[0],1],[z[0],0]);}else q.push([z[0],z[1]===1?1:0]);});q.push([4,0]);
+  p.path(q.filter(function(z){return z[0]>=-4&&z[0]<=4;}),cl[i],2.4);
+  [0,1,2].forEach(function(z,j){var t=mp[i](z);if(Math.abs(t)<=4)p.dot(t,z===2?0:1,pc[j],4.6);});}
+ size(26+3*(H+G)-18);
+ $('ao').textContent='α = '+fmt(a)+(a<0?'  (반전 포함)':'')+(Math.abs(a)>1?'  폭 감소':Math.abs(a)<1?'  폭 증가':'');$('bo').textContent='β = '+fmt(b);
+ var L=[0,1,2].map(function(z){return z+' → '+fmt(mp[2](z));}).join(' ,  ');
+ msg('원래 신호의 t = 0, 1, 2 에 있던 점이 옮겨간 위치 :  <b>'+L+'</b><br>'+(O===0?'괄호 안이 τ가 되는 시간은 t = (τ − β)/α 입니다. 먼저 β만큼 빼고, 그 다음 α로 나눈 것과 같습니다.':(b===0||a===1?'이 값에서는 순서를 바꿔도 결과가 같습니다. α ≠ 1, β ≠ 0 으로 바꿔 비교해 보세요.':'결과가 x('+A+'t '+B+') 가 아니라 x('+A+'t '+S(+(a*b).toFixed(4))+') 가 됩니다. 배율을 먼저 했다면 β가 아니라 β/α = '+fmt(b/a)+' 만큼 이동해야 합니다.')));
+},['a','b']);
+document.querySelectorAll('button[data-a]').forEach(function(q){q.addEventListener('click',function(){$('a').value=q.dataset.a;$('b').value=q.dataset.b;go();});});
+pick('button[data-o]',function(q){O=+q.dataset.o;go();});
+})();
+</script>
+</body>
+</html>
