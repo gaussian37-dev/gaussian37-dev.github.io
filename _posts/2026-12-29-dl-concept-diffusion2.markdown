@@ -1045,3 +1045,28 @@ out = ou + w * (oc - ou)
 [deep learning 관련 글 목록](https://gaussian37.io/dl-concept-table/)
 
 <br>
+
+<script>
+/* 절 링크로 들어왔을 때, 수식과 그림이 그려지며 밀리는 만큼 위치를 다시 맞춤. 직접 스크롤하면 멈춤 */
+(function () {
+  var target = null, limit = 0;
+  function start() {
+    var id = '';
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+    target = id ? document.getElementById(id) : null;
+    limit = Date.now() + 90000;
+    keep();
+  }
+  function keep() {
+    if (!target) return;
+    if (Date.now() > limit) { target = null; return; }
+    var gap = target.getBoundingClientRect().top - 84;
+    if (Math.abs(gap) > 4) window.scrollTo({ top: window.pageYOffset + gap, behavior: 'instant' });
+  }
+  function stop() { target = null; }
+  ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (n) { addEventListener(n, stop, { passive: true }); });
+  addEventListener('hashchange', start);
+  if (window.ResizeObserver) new ResizeObserver(keep).observe(document.body);
+  start();
+})();
+</script>
