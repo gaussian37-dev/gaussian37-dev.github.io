@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보수행렬에서 내쉬균형 찾기</title>
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+td.ne{background:var(--nebg);border-color:var(--ne);box-shadow:inset 0 0 0 1px var(--ne)}
+td.guess{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pick{display:block;margin:4px auto 0;min-height:30px;font-size:13px;padding:2px 10px}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 보수행렬에서 내쉬균형 찾기</h1>
+  <p class="mute">숫자와 전략 이름을 바꾸면 결과가 바로 바뀝니다. <span class="a">파란 숫자</span>는 경기자 1(행), <span class="b">주황 숫자</span>는 경기자 2(열)의 보수입니다.</p>
+  <div class="bar">
+    <label>예제 <select id="preset"></select></label>
+    <label>행 <select id="nr"><option>2<option>3<option>4</select></label>
+    <label>열 <select id="nc"><option>2<option>3<option>4</select></label>
+    <button id="rand">무작위 게임</button>
+    <button id="quiz" aria-pressed="false">먼저 맞혀 보기</button>
+  </div>
+  <div class="scroll"><table id="t"></table></div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const PRESETS = {
+  "카페 가격": {r:["정가","할인"], c:["정가","할인"], A:[[6,2],[8,4]], B:[[6,8],[2,4]]},
+  "들여쓰기": {r:["탭","스페이스"], c:["탭","스페이스"], A:[[2,0],[0,1]], B:[[1,0],[0,2]]},
+  "승부차기 (1 : 키커)": {r:["왼쪽","오른쪽"], c:["왼쪽","오른쪽"], A:[[-1,1],[1,-1]], B:[[1,-1],[-1,1]]},
+  "3×3 게임": {r:["U","M","D"], c:["L","C","R"], A:[[4,1,0],[2,3,3],[1,2,6]], B:[[3,4,1],[2,3,2],[5,2,0]]},
+};
+let g, quiz = false, shown = true, guess = new Set();
+const copy = o => JSON.parse(JSON.stringify(o));
+function load(p) { g = copy(p); guess.clear(); shown = !quiz; $("nr").value = g.r.length; $("nc").value = g.c.length; draw(); }
+function resize() {
+  const R = +$("nr").value, C = +$("nc").value, name = (a, i, p) => a[i] ?? p + (i + 1);
+  const m = X => Array.from({length:R}, (_, i) => Array.from({length:C}, (_, j) => X[i]?.[j] ?? 0));
+  g = {r:Array.from({length:R}, (_, i) => name(g.r, i, "행")), c:Array.from({length:C}, (_, j) => name(g.c, j, "열")), A:m(g.A), B:m(g.B)};
+  guess.clear(); shown = !quiz; $("preset").value = ""; draw();
+}
+function draw() {
+  let h = `<tr><th></th><th class="b" colspan="${g.c.length}">경기자 2</th></tr><tr><th class="a">경기자 1</th>` +
+    g.c.map((n, j) => `<th><input class="name b" data-k="c" data-i="${j}" value="${esc(n)}" aria-label="경기자 2의 전략 ${j + 1} 이름"></th>`).join("") + "</tr>";
+  g.r.forEach((n, i) => {
+    h += `<tr><th><input class="name a" data-k="r" data-i="${i}" value="${esc(n)}" aria-label="경기자 1의 전략 ${i + 1} 이름"></th>` +
+      g.c.map((_, j) => `<td id="d${i}${j}"><span class="tag"></span><input class="a" inputmode="text" data-k="A" data-i="${i}" data-j="${j}" value="${g.A[i][j]}" aria-label="${i + 1}행 ${j + 1}열 경기자 1의 보수">,<input class="b" inputmode="text" data-k="B" data-i="${i}" data-j="${j}" value="${g.B[i][j]}" aria-label="${i + 1}행 ${j + 1}열 경기자 2의 보수">${quiz ? `<button class="pick" data-p="${i}${j}">내쉬균형?</button>` : ""}</td>`).join("") + "</tr>";
+  });
+  $("t").innerHTML = h; update();
+}
+function update() {
+  const {r, c, A, B} = g, R = r.length, C = c.length, I = [...r.keys()], J = [...c.keys()];
+  const bad = [...A.flat(), ...B.flat()].some(v => v === null);
+  document.querySelectorAll("td input").forEach(e => e.classList.toggle("bad", g[e.dataset.k][e.dataset.i][e.dataset.j] === null));
+  const show = shown && !bad;
+  const m1 = J.map(j => Math.max(...I.map(i => A[i][j]))), m2 = I.map(i => Math.max(...B[i]));
+  const ne = [];
+  I.forEach(i => J.forEach(j => {
+    const td = $("d" + i + j), x = A[i][j] === m1[j], y = B[i][j] === m2[i], on = show && x && y;
+    if (x && y) ne.push([i, j]);
+    td.querySelector("input.a").classList.toggle("br", show && x);
+    td.querySelector("input.b").classList.toggle("br", show && y);
+    td.classList.toggle("ne", on);
+    td.classList.toggle("guess", quiz && guess.has("" + i + j));
+    td.querySelector(".tag").textContent = on ? "내쉬균형" : "";
+    const b = td.querySelector(".pick"); if (b) { b.setAttribute("aria-pressed", guess.has("" + i + j)); b.textContent = guess.has("" + i + j) ? "골랐음" : "내쉬균형?"; }
+  }));
+  if (bad) { $("out").textContent = "빨간 칸에 숫자를 넣어 주세요. 음수와 소수도 쓸 수 있습니다."; return; }
+  const pair = ([i, j]) => `(${esc(r[i])}, ${esc(c[j])})`;
+  if (!shown) {
+    $("out").innerHTML = `<p>내쉬균형이라고 생각하는 칸을 모두 고른 다음 정답을 확인해 보세요. 없다고 생각하면 고르지 않고 확인하면 됩니다.</p><button class="main" id="check">정답 확인</button>`;
+    $("check").onclick = () => { shown = true; update(); }; return;
+  }
+  const L = [];
+  if (quiz) {
+    const ans = new Set(ne.map(p => p.join(""))), ok = ans.size === guess.size && [...ans].every(k => guess.has(k));
+    L.push(ok ? "<b>정답입니다.</b>" : "<b>다시 확인해 보세요.</b> 고른 칸에서 한 명만 전략을 바꾸었을 때 보수가 늘어나는지 비교해 보면 됩니다.");
+  }
+  J.forEach(j => L.push(`경기자 2가 <b class="b">${esc(c[j])}</b>일 때 경기자 1의 최적대응 : <b class="a">${I.filter(i => A[i][j] === m1[j]).map(i => esc(r[i])).join(", ")}</b> (보수 ${fmt(m1[j])})`));
+  I.forEach(i => L.push(`경기자 1이 <b class="a">${esc(r[i])}</b>일 때 경기자 2의 최적대응 : <b class="b">${J.filter(j => B[i][j] === m2[i]).map(j => esc(c[j])).join(", ")}</b> (보수 ${fmt(m2[i])})`));
+  const d1 = I.find(i => I.every(k => k === i || J.every(j => A[i][j] > A[k][j]))), d2 = J.find(j => J.every(k => k === j || I.every(i => B[i][j] > B[i][k])));
+  L.push(`강우월전략 : 경기자 1은 <b class="a">${d1 === undefined ? "없음" : esc(r[d1])}</b>, 경기자 2는 <b class="b">${d2 === undefined ? "없음" : esc(c[d2])}</b>`);
+  L.push(ne.length ? `<b>순수전략 내쉬균형 ${ne.length}개 : ${ne.map(pair).join(", ")}</b>` : "<b>순수전략 내쉬균형이 없습니다.</b> 모든 칸에서 적어도 한 명은 전략을 바꾸고 싶어 합니다.");
+  ne.forEach(([i, j]) => { const better = []; I.forEach(k => J.forEach(l => { if (A[k][l] > A[i][j] && B[k][l] > B[i][j]) better.push([k, l]); }));
+    if (better.length) L.push(`내쉬균형 ${pair([i, j])}보다 두 경기자 모두에게 더 좋은 결과가 있습니다 : ${better.map(pair).join(", ")}`); });
+  $("out").innerHTML = "<ul>" + L.map(s => `<li>${s}</li>`).join("") + "</ul>";
+}
+$("t").addEventListener("input", e => {
+  const d = e.target.dataset, v = e.target.value.trim().replace("\u2212", "-");
+  if (d.k === "A" || d.k === "B") g[d.k][d.i][d.j] = v === "" || !isFinite(v) ? null : +v; else g[d.k][d.i] = e.target.value || "?";
+  if (quiz && (d.k === "A" || d.k === "B")) shown = false;
+  $("preset").value = ""; update();
+});
+$("t").addEventListener("click", e => { const p = e.target.dataset.p; if (!p) return; guess.has(p) ? guess.delete(p) : guess.add(p); shown = false; update(); });
+$("preset").innerHTML = Object.keys(PRESETS).map(k => `<option>${k}</option>`).join("") + '<option value="" hidden>직접 입력</option>';
+$("preset").onchange = e => load(PRESETS[e.target.value]);
+$("nr").onchange = $("nc").onchange = resize;
+$("rand").onclick = () => { const f = X => X.map(x => x.map(() => Math.floor(Math.random() * 10))); g.A = f(g.A); g.B = f(g.B); guess.clear(); shown = !quiz; $("preset").value = ""; draw(); };
+$("quiz").onclick = () => { quiz = !quiz; shown = !quiz; guess.clear(); $("quiz").setAttribute("aria-pressed", quiz); draw(); };
+load(PRESETS["카페 가격"]);
+</script>
+</body>
+</html>

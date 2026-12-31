@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 슈타켈버그 모형</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block}
+svg text{font-size:13px;fill:var(--mute)}
+svg .k{fill:var(--ink);font-weight:700}
+.row{display:grid;grid-template-columns:150px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+@media(max-width:640px){.row{grid-template-columns:118px 1fr 44px}}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.num tr.on td{background:var(--nebg);font-weight:600}
+
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 먼저 생산량을 정하기</h1>
+  <p class="mute">여러분은 기업 1입니다. 가격은 P = 100 − Q, 단위 비용은 10입니다.</p>
+  <div class="bar" role="group" aria-label="상대의 행동"><button id="see" aria-pressed="true">상대가 보고 대응</button><button id="fix" aria-pressed="false">상대는 보지 않고 30</button></div>
+  <div class="row"><label for="q">나의 생산량 q₁</label><input id="q" type="range" min="0" max="90" step="0.5" value="30"><output id="oq"></output></div>
+  <div class="grid"><svg id="s" viewBox="0 0 360 300" role="img" aria-label="두 기업의 생산량"></svg><svg id="p" viewBox="0 0 360 300" role="img" aria-label="기업 1의 이윤 곡선"></svg></div>
+  <div class="bar"><button class="main" id="re">다시 정할 수 있다면</button><button id="lead">선도자의 최적 45</button></div>
+  <div class="scroll"><table class="num" id="t"></table></div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+let q = 30, see = true, path = [], redo = 0;
+const br = x => Math.max(0, (90 - x) / 2), f2 = x => see ? br(x) : 30, price = (a, b) => Math.max(0, 100 - a - b), u = (a, b) => (price(a, b) - 10) * a;
+const X = v => 44 + v * 3, Y = v => 262 - v * 2.4, U = v => 212 - v * .16;
+function row(n, a, b, on) { const P = price(a, b); return `<tr class="${on ? "on" : ""}"><td>${n}</td>` + [a, b, P, u(a, b), u(b, a), (a + b) * (100 - P) / 2].map(x => `<td>${fmt(x)}</td>`).join("") + "</tr>"; }
+function draw() {
+  const b = f2(q); $("q").value = q; $("oq").textContent = fmt(q);
+  $("see").setAttribute("aria-pressed", see); $("fix").setAttribute("aria-pressed", !see);
+  const tick = [0, 20, 40, 60, 80].map(v => `<text x="${X(v)}" y="280" text-anchor="middle">${v}</text>`).join("");
+  $("s").innerHTML = tick + [20, 40, 60, 80].map(v => `<text x="36" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("") +
+    `<path d="M44 22V262H344" fill="none" stroke="#1f2430" stroke-width="1.5"/><path d="M${X(45)} ${Y(0)}L${X(0)} ${Y(90)}" stroke="#8a93a0" stroke-width="2" stroke-dasharray="6 5"/><path d="${see ? `M${X(0)} ${Y(45)}L${X(90)} ${Y(0)}` : `M${X(0)} ${Y(30)}H${X(100)}`}" stroke="#d2691e" stroke-width="3"/>` +
+    (path.length > 1 ? `<polyline points="${path.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}" fill="none" stroke="#2563a8" stroke-width="2"/>` : "") +
+    `<circle cx="${X(30)}" cy="${Y(30)}" r="6" fill="#fff" stroke="#1f2430" stroke-width="2"/><circle cx="${X(q)}" cy="${Y(b)}" r="7" fill="#2563a8"/><text x="${X(52)}" y="${see ? Y(26) : Y(33)}" style="fill:#c2571a;font-weight:600">기업 2의 ${see ? "최적대응" : "생산량 30"}</text><text x="${X(10)}" y="${Y(80)}">기업 1의 최적대응</text><text x="194" y="297" text-anchor="middle">q₁</text><text x="44" y="15" text-anchor="middle">q₂</text>`;
+  const pts = []; for (let x = 0; x <= 90; x++) { const y = u(x, f2(x)); if (y >= -300) pts.push(X(x) + "," + U(y)); }
+  const top = see ? [45, 1012.5] : [30, 900];
+  $("p").innerHTML = tick + [0, 300, 600, 900].map(v => `<text x="40" y="${U(v) + 4}" text-anchor="end">${v}</text><path d="M44 ${U(v)}H344" stroke="#e6e9ee"/>`).join("") +
+    `<path d="M44 22V262M44 ${U(0)}H344" stroke="#1f2430" stroke-width="1.5"/><polyline points="${pts.join(" ")}" fill="none" stroke="#2563a8" stroke-width="3"/><path d="M${X(top[0])} ${U(top[1])}V262" stroke="#1f7a4d" stroke-width="2" stroke-dasharray="5 4"/>` +
+    (u(q, b) >= -300 ? `<circle cx="${X(q)}" cy="${U(u(q, b))}" r="7" fill="#2563a8"/>` : "") + `<text x="${X(top[0])}" y="${U(top[1]) - 10}" text-anchor="middle" class="k">최대 ${fmt(top[1])}</text><text x="194" y="297" text-anchor="middle">q₁</text><text x="50" y="15">기업 1의 이윤</text>`;
+  $("t").innerHTML = "<tr><th>시장</th><th>q₁</th><th>q₂</th><th>가격</th><th>이윤 1</th><th>이윤 2</th><th>소비자잉여</th></tr>" + row("지금", q, b, 1) + row("쿠르노", 30, 30) + row("슈타켈버그", 45, 22.5);
+  const li = [see ? `기업 2는 ${josa(fmt(q), "을", "를")} 보고 ${josa(fmt(b), "을", "를")} 생산합니다.` : "기업 2는 여러분의 결정을 보지 못하고 30을 생산합니다."];
+  const d = u(q, b) - 900;
+  li.push(Math.abs(d) < .005 ? "이윤이 쿠르노 균형과 같습니다." : `이윤이 쿠르노 균형보다 ${fmt(Math.abs(d))}만큼 ${d > 0 ? "많습니다" : "적습니다"}.`);
+  if (redo) li.push(Math.abs(q - 30) < .01 ? "더 바꿀 이유가 없는 쿠르노 균형에 도착했습니다. 되돌릴 수 있으면 선도자의 이득이 사라집니다." : `${redo}번 다시 정했습니다. 상대의 생산량에 대한 최적대응으로 옮겨 쿠르노 균형에 가까워집니다.`);
+  else li.push(Math.abs(br(b) - q) < .01 ? "상대의 생산량을 본 뒤에도 바꿀 이유가 없습니다." : `상대가 정한 뒤 나만 바꿀 수 있다면 ${fmt(br(b))}${hasRo(fmt(br(b)))} 옮기고 싶어집니다.`);
+  $("out").innerHTML = "<ul>" + li.map(x => `<li>${x}</li>`).join("") + "</ul>";
+}
+const hasRo = s => /[036]$/.test(s) ? "으로" : "로";
+const go = x => { q = x; path = []; redo = 0; draw(); };
+$("q").oninput = e => go(+e.target.value);
+$("lead").onclick = () => go(45);
+$("see").onclick = () => { see = true; go(q); };
+$("fix").onclick = () => { see = false; go(q); };
+$("re").onclick = () => { if (!path.length) path = [[q, f2(q)]]; const b = f2(q); q = br(b); path.push([q, b], [q, f2(q)]); redo++; draw(); };
+draw();
+</script>
+</body>
+</html>

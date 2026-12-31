@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 통화정책의 신뢰</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;user-select:none}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:128px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.ok{color:var(--ne)}.no{color:#b3261e}
+
+</style>
+</head>
+<body>
+<div class="lab">
+<h1>실습 : 정부가 되어 물가 약속하기</h1>
+  <p class="mute">θ/κ = 10%인 경제입니다. 사람들은 약속을 믿다가 한 번 어기면 정해진 기간 동안 10%를 예상합니다. 점수는 정부의 보수이며, 신뢰를 잃은 해가 −100입니다.</p>
+  <div class="grid">
+    <div>
+      <div class="row"><label for="z">약속한 물가</label><input id="z" type="range" min="0" max="9.5" step="0.5" value="0"><output id="oz"></output></div><div class="row"><label for="d">할인인자 δ</label><input id="d" type="range" min="0.05" max="0.95" step="0.05" value="0.3"><output id="od"></output></div><div class="row"><label for="K">불신 기간</label><input id="K" type="range" min="1" max="11" step="1" value="11"><output id="oK"></output></div>
+      <div class="bar"><button id="keep" class="main">약속 지키기</button><button id="cheat">물가 10%로 올리기</button><button id="reset">처음부터</button></div>
+      <div class="scroll"><table class="num" id="t"></table></div>
+    </div>
+    <svg id="s" viewBox="0 0 420 320" role="img" aria-label="연도별 예상 물가와 실제 물가"></svg>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+// With kappa = 2 and theta = 20 (percent units) the discretionary payoff is exactly -100.
+const TH = 20, KA = 2, HI = 10, INF = 11, g = id => +$(id).value, pay = (e, x) => TH * (x - e) - KA / 2 * x * x;
+let H = [], left = 0;
+function draw() {
+  const z = g("z"), d = g("d"), K = g("K"), lost = left > 0;
+  $("oz").textContent = fmt(z) + "%"; $("od").textContent = d.toFixed(2); $("oK").textContent = K === INF ? "영원히" : K + "년";
+  $("keep").textContent = lost ? "불신 속에서 10%로 버티기" : "약속 지키기"; $("cheat").disabled = lost; $("reset").disabled = !H.length;
+  const N = 10, show = H.slice(-N), first = H.length - show.length, X = i => 58 + i * 38, Y = v => 270 - v / 12 * 225; let h = "";
+  for (const v of [0, 2, 4, 6, 8, 10, 12]) h += `<path d="M36 ${Y(v)}H412" stroke="#eceef2"/><text x="30" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  h += `<path d="M36 ${Y(z)}H412" stroke="#1f7a4d" stroke-width="2" stroke-dasharray="6 5"/><text x="410" y="${Y(z) - 6}" text-anchor="end" style="fill:#1f7a4d;font-weight:700">약속 ${fmt(z)}%</text>`;
+  show.forEach((r, i) => { h += `<rect x="${X(i) - 13}" y="${Y(r[0])}" width="12" height="${270 - Y(r[0])}" fill="#2563a8"/><rect x="${X(i) + 1}" y="${Y(r[1])}" width="12" height="${270 - Y(r[1])}" fill="#c2571a"/><text x="${X(i)}" y="288" text-anchor="middle">${first + i + 1}</text>`; });
+  h += `<path d="M36 270H412" stroke="#1f2430" stroke-width="1.5"/><text x="412" y="308" text-anchor="end">연도</text><rect x="40" y="8" width="13" height="13" fill="#2563a8"/><text x="58" y="19" style="fill:#2563a8;font-weight:700">예상 물가 (%)</text><rect x="160" y="8" width="13" height="13" fill="#c2571a"/><text x="178" y="19" style="fill:#c2571a;font-weight:700">실제 물가 (%)</text>`;
+  $("s").innerHTML = h;
+  const tot = H.reduce((s, r, i) => s + r[2] * d ** i, 0), l = H[H.length - 1];
+  $("t").innerHTML = `<tr><th></th><th>점수</th></tr><tr><td>올해</td><td>${l ? fmt(l[2]) : "–"}</td></tr><tr><td>지금까지의 현재가치</td><td>${l ? fmt(tot) : "–"}</td></tr>`;
+  const gain = pay(z, HI) - pay(z, z), per = pay(z, z) - pay(HI, HI), loss = per * (K === INF ? d / (1 - d) : d * (1 - d ** K) / (1 - d)), ok = loss >= gain - 1e-9;
+  let min = null; for (let v = 0; v < 100; v++) { const q = v / 10, a = pay(q, HI) - pay(q, q), b = (pay(q, q) - pay(HI, HI)) * (K === INF ? d / (1 - d) : d * (1 - d ** K) / (1 - d)); if (b >= a - 1e-9) { min = q; break; } }
+  $("out").innerHTML = `<ul><li>${lost ? `<b class="no">신뢰를 잃은 상태입니다.</b> ${left > 1e8 ? "사람들은 계속 10%를 예상합니다." : left + "년 뒤에 다시 믿어 줍니다."}` : "사람들이 약속을 믿고 있습니다."}</li><li>지금 어기면 올해 <b>${fmt(gain)}</b>점을 더 얻고, 그 뒤로 잃는 점수의 현재가치는 <b>${fmt(loss)}</b>점입니다. ${ok ? '<b class="ok">지키는 것이 이득입니다.</b>' : '<b class="no">어기는 것이 이득이므로 사람들이 믿기 어려운 약속입니다.</b>'}</li><li>${min === null ? "이 조건에서는 10%보다 낮은 어떤 약속도 지킬 수 없습니다." : `이 조건에서 지킬 수 있는 가장 낮은 약속 : <b>${fmt(min)}%</b>`}</li></ul>`;
+}
+function year(cheat) { const z = g("z"), K = g("K"); if (left > 0) { H.push([HI, HI, pay(HI, HI)]); if (left < 1e8) left--; } else { H.push([z, cheat ? HI : z, pay(z, cheat ? HI : z)]); if (cheat) left = K === INF ? 1e9 : K; } draw(); }
+$("keep").onclick = () => year(false); $("cheat").onclick = () => year(true);
+$("reset").onclick = () => { H = []; left = 0; draw(); };
+document.querySelectorAll("input").forEach(e => e.oninput = () => { H = []; left = 0; draw(); }); draw();
+</script>
+</body>
+</html>

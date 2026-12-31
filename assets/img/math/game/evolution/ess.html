@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 침입자를 막아 낼 수 있을까</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;user-select:none}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:132px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-spacing:0;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.fix{color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 침입자를 막아 낼 수 있을까</h1>
+  <p class="mute">원래 전략과 침입자의 전략을 정하면, 침입자의 비율에 따라 두 전략의 평균 보수가 그려집니다.</p>
+  <div class="bar"><label for="ex">예제</label><select id="ex"></select><button id="b1">원래 전략 : 첫 번째</button><button id="b2">두 번째</button><button id="bm">혼합균형</button></div>
+  <div class="grid">
+    <svg id="s" viewBox="0 0 400 330" role="img" aria-label="침입자의 비율에 따른 두 전략의 평균 보수"></svg>
+    <div>
+      <div id="rows"></div>
+      <div class="row"><label for="p" id="lp"></label><input id="p" type="range" min="0" max="1" step="0.01"><output id="op"></output></div>
+      <div class="row"><label for="q" id="lq"></label><input id="q" type="range" min="0" max="1" step="0.01"><output id="oq"></output></div>
+      <div class="row"><label for="e">침입자의 비율 ε</label><input id="e" type="range" min="0" max="1" step="0.01"><output id="oe"></output></div>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const EX = {"카페 가격 (죄수의 딜레마)":[6,2,8,4,"정가","할인"], "충전 단자 (조정 게임)":[3,0,0,2,"규격 A","규격 B"], "사슴사냥 (공동 프로젝트)":[5,0,3,3,"공동","단독"], "좁은 다리 (매와 비둘기)":[2,0,4,-1,"양보","직진"]};
+const KEY = ["R","S","T","P"], clamp = (x, a, b) => Math.min(b, Math.max(a, x)), f3 = x => String(Math.round(x * 1000) / 1000).replace("-", "\u2212");
+const pc = x => fmt(x * 100) + "%", r1 = x => Math.round(x * 10) / 10;
+let v = EX["사슴사냥 (공동 프로젝트)"].slice(0, 4), nm = ["공동","단독"];
+$("ex").innerHTML = Object.keys(EX).map((k, i) => `<option${i === 2 ? " selected" : ""}>${k}</option>`).join("") + "<option hidden>직접 입력</option>";
+$("rows").innerHTML = KEY.map(k => `<div class="row"><label for="${k}" id="l${k}"></label><input id="${k}" type="range" min="-10" max="10" step="0.5"><output id="o${k}"></output></div>`).join("");
+function labels() { const L = [[0,0],[0,1],[1,0],[1,1]]; KEY.forEach((k, i) => { $("l" + k).textContent = `${k} : ${nm[L[i][0]]} vs ${nm[L[i][1]]}`; $(k).value = v[i]; $("o" + k).textContent = fmt(v[i]); }); }
+KEY.forEach((k, i) => { $(k).oninput = e => { v[i] = +e.target.value; $("ex").selectedIndex = 4; draw(); }; });
+let p = 1, q = 0, eps = 0.1;
+const u = (x, y) => x * y * v[0] + x * (1 - y) * v[1] + (1 - x) * y * v[2] + (1 - x) * (1 - y) * v[3];
+const Z = x => Math.abs(x) < 1e-9 ? 0 : x;
+const d12 = () => [r1(v[0] - v[2]), r1(v[3] - v[1])], mixed = () => { const [a, b] = d12(); return a * b > 0 ? b / (a + b) : null; };
+const who = x => x === 1 ? nm[0] : x === 0 ? nm[1] : `${nm[0]} ${pc(x)}, ${nm[1]} ${pc(1 - x)}`;
+// ESS test over every strategy, from the signs of the two differences
+function isESS(x) { const [a, b] = d12(), m = mixed();
+  if (x === 1) return a > 0 || (a === 0 && b < 0);
+  if (x === 0) return b > 0 || (b === 0 && a < 0);
+  return m !== null && Math.abs(x - m) < 1e-9 && a + b < 0; }
+function draw() {
+  labels(); const m = mixed();
+  $("lp").textContent = `원래 : ${nm[0]} 확률`; $("lq").textContent = `침입자 : ${nm[0]} 확률`;
+  $("p").value = p; $("q").value = q; $("e").value = eps; $("op").textContent = f3(p); $("oq").textContent = f3(q); $("oe").textContent = f3(eps);
+  $("bm").disabled = m === null;
+  $("b1").textContent = "원래 전략 : " + nm[0]; $("b2").textContent = "원래 전략 : " + nm[1];
+  const pp = u(p, p), pq = u(p, q), qp = u(q, p), qq = u(q, q), a = Z(pp - qp), b = Z(pq - qq);
+  let lo = Math.min(pp, pq, qp, qq), hi = Math.max(pp, pq, qp, qq); if (hi - lo < 1) { lo -= .5; hi += .5; }
+  const g = (hi - lo) * .12; lo -= g; hi += g;
+  const X = e => 48 + e * 335, Y = y => 280 - (y - lo) / (hi - lo) * 250;
+  const st = Math.max(1, Math.ceil((hi - lo) / 6)); let s = "";
+  const same = Math.abs(p - q) < 1e-9, bar = same ? null : a > 0 ? (b >= 0 ? 1 : a / (a - b)) : a === 0 && b > 0 ? 1 : 0;
+  if (bar) s += `<rect x="${X(0)}" y="30" width="${X(bar) - X(0)}" height="250" fill="#e9f2fb"/>`;
+  for (let y = Math.ceil(lo); y <= hi; y += st) s += `<path d="M48 ${Y(y)}H383" stroke="#e3e6eb"/><text x="42" y="${Y(y) + 4}" text-anchor="end">${fmt(y)}</text>`;
+  for (const e of [0, .2, .4, .6, .8, 1]) s += `<text x="${X(e)}" y="298" text-anchor="middle">${e}</text>`;
+  s += `<path d="M48 30V280H383" fill="none" stroke="#1f2430" stroke-width="1.5"/><text x="215" y="320" text-anchor="middle">침입자의 비율 ε</text><text x="48" y="18">평균 보수</text>`;
+  s += `<path d="M${X(0)} ${Y(pp)}L${X(1)} ${Y(pq)}" stroke="#2563a8" stroke-width="3.5"/><path d="M${X(0)} ${Y(qp)}L${X(1)} ${Y(qq)}" stroke="#c2571a" stroke-width="3.5" stroke-dasharray="9 5"/>`;
+  const fs = (1 - eps) * pp + eps * pq, fm = (1 - eps) * qp + eps * qq;
+  s += `<path d="M${X(eps)} 30V280" stroke="#8a8f98" stroke-dasharray="4 4"/><circle cx="${X(eps)}" cy="${Y(fs)}" r="6" fill="#2563a8"/><circle cx="${X(eps)}" cy="${Y(fm)}" r="6" fill="#c2571a"/>`;
+  s += `<text x="383" y="18" text-anchor="end"><tspan style="fill:#2563a8;font-weight:700">원래 전략</tspan>  <tspan style="fill:#c2571a;font-weight:700">침입자 (점선)</tspan></text>`;
+  $("s").innerHTML = s;
+  const li = [];
+  if (same) li.push("<b>두 전략이 같습니다. 침입자의 전략을 바꾸어 보세요.</b>");
+  else {
+    li.push(`<b>${bar === 0 ? (a === 0 && b === 0 ? "침입자가 늘지도 줄지도 않습니다. (중립)" : "이 침입자를 막지 못합니다.") : bar === 1 ? "이 침입자를 비율과 관계없이 막아 냅니다. 침입 장벽은 1입니다." : `침입 장벽은 ${f3(bar)}입니다. 침입자가 이보다 적으면 막아 냅니다.`}</b>`);
+    li.push(`a = u(s, s) − u(m, s) = ${f3(a)}, b = u(s, m) − u(m, m) = ${f3(b)}`);
+    li.push(`ε = ${f3(eps)}일 때 원래 전략 ${f3(fs)}, 침입자 ${f3(fm)} : ${Math.abs(fs - fm) < 1e-9 ? "두 전략의 보수가 같습니다." : fs > fm ? "침입자가 줄어듭니다." : "침입자가 늘어납니다."}`);
+  }
+  li.push(`모든 침입자에 대하여 : 원래 전략(${who(p)})은 ${isESS(p) ? "ESS입니다." : "ESS가 아닙니다."}`);
+  $("out").innerHTML = "<ul>" + li.map(x => `<li>${x}</li>`).join("") + "</ul>";
+}
+$("ex").onchange = e => { const x = EX[e.target.value]; v = x.slice(0, 4); nm = x.slice(4); p = 1; q = 0; draw(); };
+$("p").oninput = e => { p = +e.target.value; draw(); }; $("q").oninput = e => { q = +e.target.value; draw(); }; $("e").oninput = e => { eps = +e.target.value; draw(); };
+$("b1").onclick = () => { p = 1; if (q === 1) q = 0; draw(); }; $("b2").onclick = () => { p = 0; if (q === 0) q = 1; draw(); }; $("bm").onclick = () => { p = mixed(); draw(); };
+draw();
+</script>
+</body>
+</html>

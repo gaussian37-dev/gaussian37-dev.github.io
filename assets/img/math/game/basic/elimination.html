@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강열등전략의 반복 제거</title>
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+td.off{background:#eef0f3;border-color:#eef0f3}
+td.off input{color:#a9afb9}
+.st{width:84px;font-weight:700}
+.st.off{text-decoration:line-through;color:#8a919c;background:#eef0f3}
+td.last{background:var(--nebg);border-color:var(--ne)}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 강열등전략을 하나씩 지워 보기</h1>
+  <p class="mute">지울 수 있다고 생각하는 전략의 이름을 누르세요. 강열등전략이면 지워지고, 아니면 그 이유가 나옵니다. 보수를 직접 바꾸어도 됩니다.</p>
+  <div class="bar">
+    <button id="undo">되돌리기</button><button id="reset">처음부터</button><button id="hint">힌트</button>
+    <button id="ex">본문 예제</button><button id="rand">무작위 게임</button>
+  </div>
+  <div class="scroll"><table id="t"></table></div>
+  <div class="out" aria-live="polite"><p id="msg"></p><div id="log" class="mute"></div></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const EX = {A:[[4,1,0],[2,3,3],[1,2,6]], B:[[3,4,1],[2,3,2],[5,2,0]]}, NR = ["U","M","D"], NC = ["L","C","R"], K = [0,1,2];
+let g = JSON.parse(JSON.stringify(EX)), hist = [];
+const START = "경기자 1은 행(U, M, D), 경기자 2는 열(L, C, R)을 고릅니다. 어떤 전략부터 지울 수 있을까요?";
+const gone = (s, i) => hist.some(h => h.s === s && h.i === i);
+const alive = s => K.filter(i => !gone(s, i));
+const val = (s, i, o) => s === "r" ? g.A[i][o] : g.B[o][i];
+const nm = (s, i) => (s === "r" ? NR : NC)[i];
+const other = s => s === "r" ? "c" : "r";
+const valid = () => [...g.A.flat(), ...g.B.flat()].every(v => v !== null);
+function dominator(s, i) { return alive(s).find(k => k !== i && alive(other(s)).every(o => val(s, k, o) > val(s, i, o))); }
+function draw() {
+  let h = `<tr><th></th><th class="b" colspan="3">경기자 2</th></tr><tr><th class="a">경기자 1</th>` + K.map(j => `<th><button class="st b" data-s="c" data-i="${j}">${NC[j]}</button></th>`).join("") + "</tr>";
+  K.forEach(i => { h += `<tr><th><button class="st a" data-s="r" data-i="${i}">${NR[i]}</button></th>` + K.map(j => `<td id="d${i}${j}"><input class="a" data-k="A" data-i="${i}" data-j="${j}" value="${g.A[i][j]}" aria-label="${NR[i]}행 ${NC[j]}열 경기자 1의 보수">,<input class="b" data-k="B" data-i="${i}" data-j="${j}" value="${g.B[i][j]}" aria-label="${NR[i]}행 ${NC[j]}열 경기자 2의 보수"></td>`).join("") + "</tr>"; });
+  $("t").innerHTML = h; paint();
+}
+function paint() {
+  const one = alive("r").length === 1 && alive("c").length === 1;
+  K.forEach(i => K.forEach(j => { const off = gone("r", i) || gone("c", j); $("d" + i + j).className = off ? "off" : one ? "last" : ""; }));
+  document.querySelectorAll(".st").forEach(b => { const off = gone(b.dataset.s, +b.dataset.i); b.classList.toggle("off", off); b.disabled = off; });
+  document.querySelectorAll("td input").forEach(e => e.classList.toggle("bad", g[e.dataset.k][e.dataset.i][e.dataset.j] === null));
+  $("undo").disabled = $("reset").disabled = !hist.length;
+  $("log").textContent = hist.length ? "지운 순서 : " + hist.map(h => nm(h.s, h.i)).join(" → ") : "";
+}
+function status() {
+  const r = alive("r"), c = alive("c");
+  if (r.length === 1 && c.length === 1) return ` 하나만 남았습니다. 결과는 (${NR[r[0]]}, ${NC[c[0]]})이고 보수는 (${fmt(g.A[r[0]][c[0]])}, ${fmt(g.B[r[0]][c[0]])})입니다. 이 결과는 유일한 내쉬균형입니다.`;
+  if (!["r", "c"].some(s => alive(s).some(i => dominator(s, i) !== undefined))) return ` 더 지울 수 있는 전략이 없습니다. 경기자 1은 ${r.map(i => NR[i]).join(", ")}, 경기자 2는 ${c.map(j => NC[j]).join(", ")}가 남았습니다.`;
+  return "";
+}
+function attempt(s, i) {
+  if (!valid()) { $("msg").textContent = "빨간 칸에 숫자를 넣어 주세요."; return; }
+  const o = alive(other(s)), d = dominator(s, i), who = s === "r" ? "경기자 1" : "경기자 2";
+  if (d !== undefined) {
+    const why = o.map(x => `${nm(other(s), x)}일 때 ${fmt(val(s, i, x))} < ${fmt(val(s, d, x))}`).join(", ");
+    hist.push({s, i}); paint();
+    $("msg").textContent = `${josa(nm(s, i), "을", "를")} 지웠습니다. ${who}에게 ${josa(nm(s, i), "은", "는")} ${nm(s, d)}보다 항상 나쁩니다. (${why})` + status();
+  } else {
+    const rest = alive(s).filter(k => k !== i);
+    $("msg").textContent = !rest.length ? `${who}에게 남은 전략이 하나뿐이라 지울 수 없습니다.` : `${josa(nm(s, i), "은", "는")} 강열등전략이 아닙니다. ` + rest.map(k => { const x = o.find(x => val(s, i, x) >= val(s, k, x)); return `상대가 ${nm(other(s), x)}이면 ${nm(s, i)}의 보수 ${josa(fmt(val(s, i, x)), "이", "가")} ${nm(s, k)}의 보수 ${fmt(val(s, k, x))}보다 작지 않습니다.`; }).join(" ");
+  }
+}
+function restart(m) { hist = []; draw(); $("msg").textContent = (m || START) + (valid() ? status() : ""); }
+$("t").addEventListener("click", e => { const b = e.target.closest(".st"); if (b) attempt(b.dataset.s, +b.dataset.i); });
+$("t").addEventListener("input", e => { const d = e.target.dataset, v = e.target.value.trim().replace("\u2212", "-"); g[d.k][d.i][d.j] = v === "" || !isFinite(v) ? null : +v; hist = []; paint(); $("msg").textContent = valid() ? "보수를 바꾸어 처음부터 다시 시작합니다." + status() : "빨간 칸에 숫자를 넣어 주세요."; });
+$("undo").onclick = () => { hist.pop(); paint(); $("msg").textContent = "한 단계 되돌렸습니다."; };
+$("reset").onclick = () => restart();
+$("ex").onclick = () => { g = JSON.parse(JSON.stringify(EX)); restart(); };
+$("rand").onclick = () => { const f = () => K.map(() => K.map(() => Math.floor(Math.random() * 10))); do { g = {A:f(), B:f()}; hist = []; } while (!["r","c"].some(s => K.some(i => dominator(s, i) !== undefined))); restart("새 게임입니다. 지울 수 있는 전략이 적어도 하나 있습니다."); };
+$("hint").onclick = () => {
+  if (!valid()) return;
+  for (const s of ["c", "r"]) for (const i of alive(s)) if (dominator(s, i) !== undefined) { $("msg").textContent = `${s === "r" ? "경기자 1의 행" : "경기자 2의 열"}을 비교해 보세요. ${josa(nm(s, dominator(s, i)), "과", "와")} 비교하면 항상 나쁜 전략이 있습니다.`; return; }
+  $("msg").textContent = status().trim();
+};
+restart();
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>최적대응 직선 위에서 균형 찾기</title>
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;touch-action:none;cursor:crosshair;user-select:none}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:104px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+dl{display:grid;grid-template-columns:auto auto auto;gap:4px 14px;margin:0;font-size:14px}
+dl>*{margin:0}dl .h{font-weight:600}dl .n{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 최적대응을 따라 균형 찾아가기</h1>
+  <p class="mute">그래프를 누르거나 끌어서 두 팀의 작업량을 정해 보세요. 버튼을 누르면 한 팀이 상대의 작업량에 최적대응합니다.</p>
+  <div class="grid">
+    <svg id="s" viewBox="0 0 400 400" role="img" aria-label="두 팀의 작업량과 최적대응 직선"></svg>
+    <div>
+      <div class="row"><label for="a">서버 용량 a</label><input id="a" type="range" min="4" max="20" step="1" value="12"><output id="oa"></output></div>
+      <div class="row"><label for="x1" class="a">팀 1의 x₁</label><input id="x1" type="range" min="0" step="0.1"><output id="o1"></output></div>
+      <div class="row"><label for="x2" class="b">팀 2의 x₂</label><input id="x2" type="range" min="0" step="0.1"><output id="o2"></output></div>
+      <div class="bar"><button id="b1">팀 1 최적대응</button><button id="b2">팀 2 최적대응</button><button id="auto" class="main">번갈아 8번 반복</button><button id="clr">자취 지우기</button></div>
+      <dl id="d"></dl>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+let a = 12, x = [1, 1], path = [[1, 1]], timer = null;
+const O = 38, W = 334, X = v => O + v / a * W, Y = v => 400 - O - v / a * W;
+const br = o => Math.max(0, (a - o) / 2), u = i => x[i] * (a - x[0] - x[1]);
+function draw() {
+  const ne = a / 3, st = a > 12 ? 4 : 2; let h = "";
+  for (let v = 0; v <= a; v += st) h += `<line x1="${X(v)}" y1="${Y(0)}" x2="${X(v)}" y2="${Y(a)}" stroke="#eceef2"/><line x1="${X(0)}" y1="${Y(v)}" x2="${X(a)}" y2="${Y(v)}" stroke="#eceef2"/><text x="${X(v)}" y="${Y(0) + 17}" text-anchor="middle">${v}</text><text x="${O - 7}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  h += `<path d="M${X(0)} ${Y(a)}V${Y(0)}H${X(a)}" fill="none" stroke="#1f2430" stroke-width="1.5"/>`;
+  h += `<line x1="${X(a / 2)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(a)}" stroke="#2563a8" stroke-width="3"/><line x1="${X(0)}" y1="${Y(a / 2)}" x2="${X(a)}" y2="${Y(0)}" stroke="#c2571a" stroke-width="3"/>`;
+  h += `<text x="${X(a * .15)}" y="${Y(a * .8)}" style="fill:#2563a8;font-weight:700">팀 1의 최적대응</text><text x="${X(a * .66)}" y="${Y(a * .23)}" style="fill:#c2571a;font-weight:700">팀 2의 최적대응</text>`;
+  h += `<polyline points="${path.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}" fill="none" stroke="#1f2430" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  h += `<circle cx="${X(ne)}" cy="${Y(ne)}" r="6" fill="#1f7a4d"/><text x="${X(ne) + 10}" y="${Y(ne) - 8}" style="fill:#1f7a4d;font-weight:700">내쉬균형</text>`;
+  h += `<circle cx="${X(x[0])}" cy="${Y(x[1])}" r="9" fill="#fff" stroke="#1f2430" stroke-width="3"/>`;
+  h += `<text x="${X(a)}" y="${Y(0) + 33}" text-anchor="end">x₁</text><text x="${O - 7}" y="${Y(a) - 13}" text-anchor="end">x₂</text>`;
+  $("s").innerHTML = h;
+  $("a").value = a; $("oa").textContent = a;
+  [1, 2].forEach(i => { $("x" + i).max = a; $("x" + i).value = x[i - 1]; $("o" + i).textContent = fmt(x[i - 1]); });
+  const b = [br(x[1]), br(x[0])], bu = [b[0] ** 2, b[1] ** 2];
+  if (x[1] > a) bu[0] = 0;
+  $("d").innerHTML = `<span></span><span class="h a n">팀 1</span><span class="h b n">팀 2</span>` +
+    [["현재 보수", u(0), u(1)], ["최적대응", b[0], b[1]], ["최적대응할 때 보수", bu[0], bu[1]], ["균형에서의 보수", ne * ne, ne * ne], ["합이 최대일 때 보수", a * a / 8, a * a / 8]].map(r => `<span>${r[0]}</span><span class="n">${fmt(r[1])}</span><span class="n">${fmt(r[2])}</span>`).join("");
+  const gain = [bu[0] - u(0), bu[1] - u(1)], who = [0, 1].filter(i => gain[i] > 0.01);
+  let m = who.length ? who.map(i => `팀 ${i + 1}${i ? "는" : "은"} 작업량을 ${fmt(b[i])}${/[036]$/.test(fmt(b[i])) ? "으로" : "로"} 바꾸면 보수가 ${fmt(gain[i])}만큼 늘어납니다.`).join(" ") + " 따라서 지금은 내쉬균형이 아닙니다." : `두 팀 모두 혼자 바꾸어서 얻을 이득이 거의 없습니다. 내쉬균형 (${fmt(ne)}, ${fmt(ne)})에 도달했습니다.`;
+  if (x[0] + x[1] > a) m = "전체 작업량이 서버 용량을 넘어 보수가 음수입니다. " + m;
+  else if (u(0) > ne * ne + .01 && u(1) > ne * ne + .01) m += " 그런데 두 팀의 보수는 모두 내쉬균형보다 큽니다.";
+  $("out").textContent = m;
+}
+function stop() { clearInterval(timer); timer = null; $("auto").textContent = "번갈아 8번 반복"; }
+function set(p, keep) { x = p.map(v => Math.min(a, Math.max(0, v))); path = keep ? [...path, [...x]] : [[...x]]; draw(); }
+function respond(i) { const p = [...x]; p[i] = br(x[1 - i]); set(p, true); }
+function pointer(e) { const r = $("s").getBoundingClientRect(), k = 400 / r.width, q = v => Math.round(v * 10) / 10; stop(); set([q(((e.clientX - r.left) * k - O) / W * a), q((400 - O - (e.clientY - r.top) * k) / W * a)]); }
+$("s").onpointerdown = e => { $("s").setPointerCapture(e.pointerId); pointer(e); };
+$("s").onpointermove = e => { if (e.buttons) pointer(e); };
+$("a").oninput = e => { stop(); a = +e.target.value; set(x); };
+[1, 2].forEach(i => { $("x" + i).oninput = e => { stop(); const p = [...x]; p[i - 1] = +e.target.value; set(p); }; $("b" + i).onclick = () => { stop(); respond(i - 1); }; });
+$("clr").onclick = () => { stop(); set(x); };
+$("auto").onclick = () => { if (timer) return stop(); let k = 0; $("auto").textContent = "멈추기"; timer = setInterval(() => { respond(k % 2); if (++k >= 8) stop(); }, 500); };
+draw();
+</script>
+</body>
+</html>

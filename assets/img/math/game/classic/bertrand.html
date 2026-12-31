@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 베르트랑 경쟁</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+svg.drag{cursor:crosshair}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:112px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 가격 경쟁의 최적대응</h1>
+  <p class="mute">각 기업의 수요는 100 − (내 가격) + β × (상대 가격), 비용은 20입니다. 그래프를 누르거나 끌어 두 가격을 정해 보세요.</p>
+  <div class="grid">
+    <svg id="s" class="drag" viewBox="0 0 400 400" role="img" aria-label="두 기업의 가격과 최적대응 직선"></svg>
+    <div>
+      <div class="row"><label for="be">β</label><input id="be" type="range" min="-0.8" max="0.8" step="0.1" value="0.5"><output id="obe"></output></div>
+      <div class="row"><label for="p1" class="a">기업 1의 가격</label><input id="p1" type="range" min="0" step="1"><output id="o1"></output></div>
+      <div class="row"><label for="p2" class="b">기업 2의 가격</label><input id="p2" type="range" min="0" step="1"><output id="o2"></output></div>
+      <div class="bar"><button id="b1">기업 1 최적대응</button><button id="b2">기업 2 최적대응</button><button id="auto" class="main">번갈아 8번 반복</button><button id="col">담합 가격으로</button></div>
+      <table class="num" id="t"></table>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const O = 42, W = 330, A = 100, c = 20;
+let be = .5, p = [40, 140], path = [[40, 140]], timer = null;
+const ne = () => (A + c) / (2 - be), co = () => (A + (1 - be) * c) / (2 * (1 - be));
+const top_ = () => be > .7 ? 320 : be > .5 ? 200 : 160;
+const X = v => O + v / top_() * W, Y = v => 400 - O - v / top_() * W;
+const br = o => (A + c + be * o) / 2;
+const q = i => Math.max(0, A - p[i] + be * p[1 - i]), u = i => (p[i] - c) * q(i);
+function draw() {
+  const m = top_(), n = ne(), k = co(); let h = "";
+  for (let v = 0; v <= m; v += m / 4) h += `<path d="M${X(v)} ${Y(0)}V${Y(m)}M${X(0)} ${Y(v)}H${X(m)}" stroke="#eceef2"/><text x="${X(v)}" y="${Y(0) + 17}" text-anchor="middle">${v}</text>${v ? `<text x="${O - 7}" y="${Y(v) + 4}" text-anchor="end">${v}</text>` : ""}`;
+  h += `<path d="M${X(0)} ${Y(m)}V${Y(0)}H${X(m)}" fill="none" stroke="#1f2430" stroke-width="1.5"/><path d="M${X(br(0))} ${Y(0)}L${X(br(m))} ${Y(m)}" stroke="#2563a8" stroke-width="3"/><path d="M${X(0)} ${Y(br(0))}L${X(m)} ${Y(br(m))}" stroke="#c2571a" stroke-width="3"/>`;
+  h += `<polyline points="${path.map(z => X(z[0]) + "," + Y(z[1])).join(" ")}" fill="none" stroke="#1f2430" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  h += `<circle cx="${X(k)}" cy="${Y(k)}" r="6" fill="#666d78"/><circle cx="${X(n)}" cy="${Y(n)}" r="6" fill="#1f7a4d"/>`;
+  if (Math.abs(be) > .05) { const up = be > 0; h += `<text x="${X(k) + (up ? 10 : -10)}" y="${Y(k) + (up ? -8 : 18)}" text-anchor="${up ? "start" : "end"}" style="fill:#1f2430;font-weight:700">담합</text><text x="${X(n) + 10}" y="${Y(n) + (up ? 20 : -10)}" style="fill:#1f7a4d;font-weight:700">균형</text>`; }
+  else h += `<text x="${X(n) + 10}" y="${Y(n) - 10}" style="fill:#1f7a4d;font-weight:700">균형 = 담합</text>`;
+  h += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="9" fill="#fff" fill-opacity=".7" stroke="#1f2430" stroke-width="3"/><text x="${X(m)}" y="${Y(0) + 34}" text-anchor="end">기업 1의 가격 p₁</text><text x="${O - 34}" y="${Y(m) - 14}">기업 2의 가격 p₂</text>`;
+  $("s").innerHTML = h;
+  $("be").value = be; $("obe").textContent = fmt(be);
+  [0, 1].forEach(i => { $("p" + (i + 1)).max = m; $("p" + (i + 1)).value = p[i]; $("o" + (i + 1)).textContent = fmt(p[i]); });
+  const un = (n - c) ** 2, uk = (k - c) * (A - (1 - be) * k);
+  $("t").innerHTML = `<tr><th></th><th>가격</th><th class="a">이윤 1</th><th class="b">이윤 2</th></tr><tr><td>현재</td><td>${fmt(p[0])}, ${fmt(p[1])}</td><td>${fmt(u(0))}</td><td>${fmt(u(1))}</td></tr><tr><td>균형</td><td>${fmt(n)}</td><td>${fmt(un)}</td><td>${fmt(un)}</td></tr><tr><td>담합</td><td>${fmt(k)}</td><td>${fmt(uk)}</td><td>${fmt(uk)}</td></tr>`;
+  const gap = [0, 1].map(i => br(p[1 - i]) - p[i]), who = [0, 1].filter(i => Math.abs(gap[i]) > .5);
+  const rel = Math.abs(be) < .05 ? "β = 0이므로 상대의 가격이 내 최적대응에 영향을 주지 않습니다." : be > 0 ? "대체재 : 상대가 가격을 올리면 나도 올리는 것이 좋습니다. 담합 가격이 균형보다 높습니다." : "보완재 : 상대가 가격을 올리면 나는 내리는 것이 좋습니다. 담합 가격이 균형보다 낮습니다.";
+  $("out").innerHTML = `<ul><li>${rel}</li><li>${who.length ? who.map(i => `기업 ${i + 1}${i ? "는" : "은"} 가격을 ${fmt(br(p[1 - i]))}까지 ${gap[i] > 0 ? "올리고" : "내리고"} 싶어 합니다.`).join(" ") : "두 기업 모두 가격을 바꿀 이유가 거의 없습니다. 내쉬균형에 도달했습니다."}</li></ul>`;
+}
+function stop() { clearInterval(timer); timer = null; $("auto").textContent = "번갈아 8번 반복"; }
+function set(z, keep) { p = z.map(v => Math.min(top_(), Math.max(0, v))); path = keep ? [...path, [...p]] : [[...p]]; draw(); }
+function respond(i) { const z = [...p]; z[i] = br(p[1 - i]); set(z, true); }
+function pointer(e) { const r = $("s").getBoundingClientRect(), k = 400 / r.width, m = top_(); stop(); set([Math.round(((e.clientX - r.left) * k - O) / W * m), Math.round((400 - O - (e.clientY - r.top) * k) / W * m)]); }
+$("s").onpointerdown = e => { $("s").setPointerCapture(e.pointerId); pointer(e); };
+$("s").onpointermove = e => { if (e.buttons) pointer(e); };
+$("be").oninput = e => { stop(); be = +e.target.value; set(p); };
+[0, 1].forEach(i => { $("p" + (i + 1)).oninput = e => { stop(); const z = [...p]; z[i] = +e.target.value; set(z); }; $("b" + (i + 1)).onclick = () => { stop(); respond(i); }; });
+$("col").onclick = () => { stop(); set([co(), co()]); };
+$("auto").onclick = () => { if (timer) return stop(); let k = 0; $("auto").textContent = "멈추기"; timer = setInterval(() => { respond(k % 2); if (++k >= 8) stop(); }, 500); };
+draw();
+</script>
+</body>
+</html>

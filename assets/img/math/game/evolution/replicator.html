@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 비율이 변하는 모습 관찰하기</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;user-select:none}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:132px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-spacing:0;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 비율이 변하는 모습 관찰하기</h1>
+  <p class="mute">왼쪽은 지금의 비율에서 어느 쪽으로 움직이는지, 오른쪽은 시간이 지나면서 비율이 어떻게 변하는지 보여 줍니다.</p>
+  <div class="bar"><label for="ex">예제</label><select id="ex"></select><button id="go" class="main">움직여 보기</button></div>
+  <div class="grid">
+    <svg id="s1" viewBox="0 0 400 300" role="img" aria-label="위상도"></svg>
+    <svg id="s2" viewBox="0 0 400 300" role="img" aria-label="시간에 따른 비율"></svg>
+  </div>
+  <div class="grid" style="margin-top:8px">
+    <div id="rows"></div>
+    <div>
+      <div class="row"><label for="x0" id="lx"></label><input id="x0" type="range" min="0" max="1" step="0.01"><output id="ox"></output></div>
+      <div class="out" id="out" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const EX = {"카페 가격 (죄수의 딜레마)":[6,2,8,4,"정가","할인"], "충전 단자 (조정 게임)":[3,0,0,2,"규격 A","규격 B"], "사슴사냥 (공동 프로젝트)":[5,0,3,3,"공동","단독"], "좁은 다리 (매와 비둘기)":[2,0,4,-1,"양보","직진"]};
+const KEY = ["R","S","T","P"], clamp = (x, a, b) => Math.min(b, Math.max(a, x)), f3 = x => String(Math.round(x * 1000) / 1000).replace("-", "\u2212");
+const pc = x => fmt(x * 100) + "%", r1 = x => Math.round(x * 10) / 10;
+let v = EX["사슴사냥 (공동 프로젝트)"].slice(0, 4), nm = ["공동","단독"];
+$("ex").innerHTML = Object.keys(EX).map((k, i) => `<option${i === 2 ? " selected" : ""}>${k}</option>`).join("") + "<option hidden>직접 입력</option>";
+$("rows").innerHTML = KEY.map(k => `<div class="row"><label for="${k}" id="l${k}"></label><input id="${k}" type="range" min="-10" max="10" step="0.5"><output id="o${k}"></output></div>`).join("");
+function labels() { const L = [[0,0],[0,1],[1,0],[1,1]]; KEY.forEach((k, i) => { $("l" + k).textContent = `${k} : ${nm[L[i][0]]} vs ${nm[L[i][1]]}`; $(k).value = v[i]; $("o" + k).textContent = fmt(v[i]); }); }
+KEY.forEach((k, i) => { $(k).oninput = e => { v[i] = +e.target.value; $("ex").selectedIndex = 4; draw(); }; });
+let x0 = 0.61, pos = null, raf = 0;
+const TM = 10, DT = 0.02, d12 = () => [r1(v[0] - v[2]), r1(v[3] - v[1])];
+const F = x => { const [a, b] = d12(); return x * (1 - x) * (x * a - (1 - x) * b); };
+function path(s) { const o = [s]; let x = s; for (let i = 0; i < TM / DT; i++) { const h = DT / 4; for (let j = 0; j < 4; j++) { const a = F(x), b = F(x + h / 2 * a), c = F(x + h / 2 * b), d = F(x + h * c); x = clamp(x + h / 6 * (a + 2 * b + 2 * c + d), 0, 1); } o.push(x); } return o; }
+function rest() { const [a, b] = d12(), o = [[0, b > 0 || (b === 0 && a < 0)], [1, a > 0 || (a === 0 && b < 0)]]; if (a * b > 0) o.splice(1, 0, [b / (a + b), a + b < 0]); return o; }
+function draw() {
+  labels(); $("lx").textContent = `처음 ${nm[0]} 비율`; $("x0").value = x0; $("ox").textContent = f3(x0);
+  const [a, b] = d12(), flat = a === 0 && b === 0, R = rest(), P = path(x0), k = pos === null ? P.length - 1 : pos, now = P[k];
+  let mx = 1e-9; for (let i = 0; i <= 200; i++) mx = Math.max(mx, Math.abs(F(i / 200)));
+  const X = x => 40 + x * 330, Y = y => 150 - y / mx * 105;
+  let s = `<path d="M40 30V270M40 150H385" stroke="#1f2430" stroke-width="1.5"/><text x="40" y="20">변화 속도 ẋ</text><text x="205" y="292" text-anchor="middle">${esc(nm[0])}의 비율 x</text>`;
+  s += `<polyline points="${Array.from({length: 201}, (_, i) => X(i / 200) + "," + Y(F(i / 200))).join(" ")}" fill="none" stroke="#2563a8" stroke-width="3"/>`;
+  if (!flat) for (let i = 0; i < R.length - 1; i++) { const m = (R[i][0] + R[i + 1][0]) / 2, d = F(m) > 0 ? 1 : -1; if (R[i + 1][0] - R[i][0] > .12) s += `<path d="M${X(m) - 14 * d} 150H${X(m) + 6 * d}" stroke="#c2571a" stroke-width="4"/><path d="M${X(m) + 16 * d} 150l${-12 * d} -7v14z" fill="#c2571a"/>`; }
+  if (!flat) for (const [r, ok] of R) s += `<circle cx="${X(r)}" cy="150" r="7" fill="${ok ? "#1f7a4d" : "#fff"}" stroke="${ok ? "#1f7a4d" : "#1f2430"}" stroke-width="2.5"/><text x="${X(r) + (r === 0 ? -12 : r === 1 ? 10 : 0)}" y="${r === 0 || r === 1 ? 172 : a + b < 0 ? 134 : 174}" text-anchor="middle">${f3(r)}</text>`;
+  s += `<circle cx="${X(now)}" cy="${Y(F(now))}" r="6" fill="#c2571a" stroke="#fff" stroke-width="1.5"/>`;
+  $("s1").innerHTML = s;
+  const U = t => 40 + t / TM * 340, W = x => 260 - x * 220;
+  s = "";
+  for (const y of [0, .2, .4, .6, .8, 1]) s += `<path d="M40 ${W(y)}H380" stroke="#e3e6eb"/><text x="34" y="${W(y) + 4}" text-anchor="end">${y}</text>`;
+  for (const t of [0, 2, 4, 6, 8, 10]) s += `<text x="${U(t)}" y="277" text-anchor="middle">${t}</text>`;
+  if (!flat && R.length === 3) s += `<path d="M40 ${W(R[1][0])}H380" stroke="#1f2430" stroke-dasharray="6 5"/>`;
+  const line = (o, c, w, n) => `<polyline points="${o.slice(0, n).map((x, i) => U(i * DT) + "," + W(x)).join(" ")}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+  for (const y of [.05, .2, .35, .5, .65, .8, .95]) s += line(path(y), "#b9c6d6", 1.5, 1e9);
+  s += line(P, "#c2571a", 3.5, k + 1) + `<circle cx="${U(k * DT)}" cy="${W(now)}" r="6" fill="#c2571a"/><path d="M40 34V260H380" fill="none" stroke="#1f2430" stroke-width="1.5"/><text x="40" y="20">${esc(nm[0])}의 비율 x</text><text x="210" y="296" text-anchor="middle">시간 t</text>`;
+  $("s2").innerHTML = s;
+  const li = [];
+  if (flat) li.push("<b>두 전략의 보수가 항상 같아 비율이 변하지 않습니다.</b>");
+  else {
+    const L = [`모두 ${nm[1]} (x = 0)`, `모두 ${nm[0]} (x = 1)`], tag = r => r === 0 ? L[0] : r === 1 ? L[1] : `x = ${f3(r)}`;
+    const on = R.find(r => Math.abs(r[0] - x0) < 1e-9);
+    const end = on ? on[0] : F(x0) > 0 ? R.find(r => r[0] > x0)[0] : [...R].reverse().find(r => r[0] < x0)[0];
+    li.push(on ? `<b>정지점에서 출발하여 그대로 머뭅니다.${on[1] ? "" : " 조금만 벗어나면 멀어집니다."}</b>` : `<b>이 집단은 ${esc(tag(end))} 상태로 갑니다.</b>`);
+    li.push("안정적인 상태 : " + esc(R.filter(r => r[1]).map(r => tag(r[0])).join(", ")));
+    if (R.length === 3 && a > 0) li.push(`끌림 영역의 길이 : ${esc(nm[0])} ${f3(1 - R[1][0])}, ${esc(nm[1])} ${f3(R[1][0])}`);
+    li.push(`Δ₁ = ${fmt(a)}, Δ₂ = ${fmt(b)}`);
+  }
+  $("out").innerHTML = "<ul>" + li.map(x => `<li>${x}</li>`).join("") + "</ul>";
+}
+const stop = () => { cancelAnimationFrame(raf); pos = null; };
+$("go").onclick = () => { stop(); const t0 = performance.now(), n = TM / DT; const f = t => { pos = Math.min(n, Math.round((t - t0) / 5000 * n)); if (pos < 0) pos = 0; if (pos >= n) { pos = null; draw(); return; } draw(); raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); };
+$("ex").onchange = e => { stop(); const x = EX[e.target.value]; v = x.slice(0, 4); nm = x.slice(4); draw(); };
+$("x0").oninput = e => { stop(); x0 = +e.target.value; draw(); };
+draw();
+</script>
+</body>
+</html>

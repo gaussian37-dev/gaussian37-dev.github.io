@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 방아쇠 전략</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;user-select:none}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:128px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.ok{color:var(--ne)}.no{color:#b3261e}
+
+</style>
+</head>
+<body>
+<div class="lab">
+<h1>실습 : 배신은 언제 이득일까</h1>
+  <p class="mute">두 카페가 협조하다가 카페 1이 첫날 배신하면 상대가 K일 동안 보복합니다. 막대는 하루의 보수에 할인을 적용한 현재가치입니다.</p>
+  <div class="grid">
+    <div>
+      <div class="row"><label for="T">배신 T</label><input id="T" type="range" min="0" max="12" step="0.5" value="8"><output id="oT"></output></div><div class="row"><label for="R">협조 R</label><input id="R" type="range" min="0" max="12" step="0.5" value="6"><output id="oR"></output></div><div class="row"><label for="P">보복 P</label><input id="P" type="range" min="0" max="12" step="0.5" value="4"><output id="oP"></output></div><div class="row"><label for="d">할인인자 δ</label><input id="d" type="range" min="0.05" max="0.98" step="0.01" value="0.6"><output id="od"></output></div><div class="row"><label for="K">보복 기간 K</label><input id="K" type="range" min="1" max="11" step="1" value="2"><output id="oK"></output></div>
+      <div class="scroll"><table class="num" id="t"></table></div>
+    </div>
+    <svg id="s" viewBox="0 0 420 330" role="img" aria-label="날짜별 현재가치 비교"></svg>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const INF = 11, g = id => +$(id).value, gain = (d, K) => K === INF ? d / (1 - d) : d * (1 - d ** K) / (1 - d);
+// Smallest discount factor at which K rounds of punishment outweigh the gain
+function critical(T, R, P, K) { const need = (T - R) / (R - P); if (K === INF) return need / (1 + need); if (need >= K) return null; let a = 0, b = 1 - 1e-12; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; gain(m, K) >= need ? b = m : a = m; } return b; }
+function draw() {
+  const T = g("T"), R = g("R"), P = g("P"), d = g("d"), K = g("K"), N = 12;
+  for (const k of ["T", "R", "P", "d"]) $("o" + k).textContent = fmt(g(k)); $("oK").textContent = K === INF ? "영원히" : K + "일";
+  if (!(T > R && R > P)) { $("s").innerHTML = ""; $("t").innerHTML = ""; $("out").innerHTML = "죄수의 딜레마가 되려면 <b>T > R > P</b> 순서여야 합니다. 값을 다시 정해 주세요."; return; }
+  const keep = t => R * d ** t, dev = t => (t === 0 ? T : t <= K || K === INF ? P : R) * d ** t, Y = v => 290 - v / T * 250; let h = "";
+  for (let v = 0; v <= T; v += 2) h += `<path d="M36 ${Y(v)}H412" stroke="#eceef2"/><text x="30" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let t = 0; t < N; t++) { const x = 42 + t * 31; h += `<rect x="${x}" y="${Y(keep(t))}" width="12" height="${290 - Y(keep(t))}" fill="#2563a8"/><rect x="${x + 13}" y="${Y(dev(t))}" width="12" height="${290 - Y(dev(t))}" fill="#c2571a"/><text x="${x + 12}" y="307" text-anchor="middle">${t + 1}</text>`; }
+  h += `<path d="M36 290H412" stroke="#1f2430" stroke-width="1.5"/><text x="412" y="325" text-anchor="end">날짜</text><rect x="250" y="14" width="13" height="13" fill="#2563a8"/><text x="269" y="25" style="fill:#2563a8;font-weight:700">계속 협조</text><rect x="250" y="34" width="13" height="13" fill="#c2571a"/><text x="269" y="45" style="fill:#c2571a;font-weight:700">첫날 배신</text>`;
+  $("s").innerHTML = h;
+  const loss = gain(d, K) * (R - P), c = critical(T, R, P, K), ok = c !== null && d >= c - 1e-9, V = R / (1 - d);
+  $("t").innerHTML = `<tr><th></th><th>현재가치의 합</th></tr><tr><td class="a">계속 협조</td><td>${fmt(V)}</td></tr><tr><td class="b">첫날 배신</td><td>${fmt(V + T - R - loss)}</td></tr>`;
+  $("out").innerHTML = `<ul><li>오늘의 이득 <b>${fmt(T - R)}</b>, 보복으로 잃는 현재가치 <b>${fmt(loss)}</b></li><li>${ok ? '<b class="ok">배신이 이득이 아닙니다. 협조가 유지됩니다.</b>' : '<b class="no">배신이 이득입니다. 협조가 무너집니다.</b>'}</li><li>${c === null ? "이 보복 기간으로는 할인인자가 아무리 커도 협조를 유지할 수 없습니다. 기간을 늘려 보세요." : `이 보복 기간의 임계 할인인자 : <b>${c.toFixed(3)}</b>`} (영원히 보복하면 ${critical(T, R, P, INF).toFixed(3)})</li></ul>`;
+}
+document.querySelectorAll("input").forEach(e => e.oninput = draw); draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 지네 게임</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block}
+svg text{font-size:13px;fill:var(--mute)}
+svg .k{fill:var(--ink);font-weight:700}
+.row{display:grid;grid-template-columns:150px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+@media(max-width:640px){.row{grid-template-columns:118px 1fr 44px}}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.num tr.on td{background:var(--nebg);font-weight:600}
+
+@media(max-width:640px){svg text{font-size:20px!important}}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 지네 게임</h1>
+  <p class="mute">여러분은 경기자 1입니다. 멈추면 상대보다 2를 더 얻고, 계속하면 합계가 2 늘어납니다.</p>
+  <div class="row"><label for="q">상대가 계속할 확률 q</label><input id="q" type="range" min="0" max="1" step="0.05" value="0.5"><output id="oq"></output></div>
+  <svg id="s" viewBox="0 0 520 128" role="img" aria-label="여섯 차례의 지네 게임"></svg>
+  <div class="bar"><button class="main" id="go">계속</button><button id="stop">멈춤</button><button id="new">새 게임</button></div>
+  <div class="out" id="out" aria-live="polite"></div>
+  <div class="bar" style="margin-top:14px"><label for="pl">멈출 차례</label><select id="pl"><option value="1">첫 번째</option><option value="3">세 번째</option><option value="5">다섯 번째</option><option value="7">끝까지 계속</option></select><button id="sim">1000번 해 보기</button></div>
+  <div class="scroll"><table class="num" id="t"></table></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const PAY = [[2,0],[1,3],[4,2],[3,5],[6,4],[5,7],[6,6]], PL = [[1,"첫 번째에 멈춤"],[3,"세 번째에 멈춤"],[5,"다섯 번째에 멈춤"],[7,"끝까지 계속"]];
+let q = .5, k = 1, end = -1, msg = "", n = 0, sum = 0, sims = {};
+const exact = s => { let p = 1, e = 0; for (let t = 1; t <= 6; t++) { if (t % 2) { if (t === s) return e + p * PAY[t-1][0]; } else { e += p * (1 - q) * PAY[t-1][0]; p *= q; } } return e + p * PAY[6][0]; };
+const play = s => { for (let t = 1; t <= 6; t++) if (t % 2 ? t === s : Math.random() >= q) return PAY[t-1][0]; return PAY[6][0]; };
+function finish(i, m) { end = i; n++; sum += PAY[i][0]; msg = `${m} 여러분은 <b>${PAY[i][0]}</b>, 상대는 <b>${PAY[i][1]}</b>${hasFinal(PAY[i][1] + "") ? "을" : "를"} 얻었습니다.`; }
+function draw() {
+  $("oq").textContent = fmt(q); let h = ""; const X = t => 24 + (t - 1) * 78;
+  for (let t = 1; t <= 6; t++) { const c = t % 2 ? "#2563a8" : "#c2571a", past = end >= 0 ? t - 1 < end : t < k, fin = end === t - 1, cur = end < 0 && t === k;
+    h += `<path d="M${X(t)} 28H${t < 6 ? X(t + 1) : 478}" stroke="${past ? "#1f7a4d" : "#b9c0ca"}" stroke-width="${past ? 5 : 2}"/><path d="M${X(t)} 28V86" stroke="${fin ? "#1f7a4d" : "#b9c0ca"}" stroke-width="${fin ? 5 : 2}"/><circle cx="${X(t)}" cy="28" r="16" fill="${cur ? "#fff3c4" : "#fff"}" stroke="${c}" stroke-width="${cur ? 4 : 2}"/><text x="${X(t)}" y="33" text-anchor="middle" style="fill:${c};font-weight:700">${t % 2 ? 1 : 2}</text>`; }
+  PAY.forEach((p, i) => { h += `<text x="${i < 6 ? X(i + 1) : 499}" y="${i < 6 ? 106 : 33}" text-anchor="middle" style="font-size:15px;font-weight:700"><tspan fill="#2563a8">${p[0]}</tspan>, <tspan fill="#c2571a">${p[1]}</tspan></text>`; });
+  $("s").innerHTML = h; $("go").disabled = $("stop").disabled = end >= 0;
+  const now = end < 0 ? `지금은 ${["첫","","세","","다섯"][k - 1]} 번째 차례입니다. 멈추면 ${josa(k + 1 + "", "을", "를")} 얻습니다.` : msg;
+  $("out").innerHTML = `<ul><li>${now}</li>` + (n ? `<li>직접 한 게임 ${n}번, 평균 보수 ${fmt(sum / n)}</li>` : "") + "</ul>";
+  const E = PL.map(p => exact(p[0])), m = Math.max(...E);
+  $("t").innerHTML = "<tr><th>나의 전략</th><th>기댓값</th><th>1000번 평균</th></tr>" + PL.map((p, i) => `<tr class="${E[i] > m - 1e-9 ? "on" : ""}"><td>${p[1]}</td><td>${fmt(E[i])}</td><td>${p[0] in sims ? fmt(sims[p[0]]) : "-"}</td></tr>`).join("");
+}
+$("go").onclick = () => { const t = k + 1; if (Math.random() < q) { if (t === 6) finish(6, "두 사람이 끝까지 계속했습니다."); else k += 2; } else finish(t - 1, `상대가 ${["두","네","여섯"][t / 2 - 1]} 번째 차례에 멈추었습니다.`); draw(); };
+$("stop").onclick = () => { finish(k - 1, "여러분이 멈추었습니다."); draw(); };
+$("new").onclick = () => { k = 1; end = -1; draw(); };
+$("q").oninput = e => { q = +e.target.value; k = 1; end = -1; n = sum = 0; sims = {}; draw(); };
+$("sim").onclick = () => { const s = +$("pl").value; let a = 0; for (let i = 0; i < 1000; i++) a += play(s); sims[s] = a / 1000; draw(); };
+draw();
+</script>
+</body>
+</html>

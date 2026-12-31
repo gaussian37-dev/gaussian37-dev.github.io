@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 교대 제안 협상</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block}
+svg text{font-size:13px;fill:var(--mute)}
+svg .k{fill:var(--ink);font-weight:700}
+.row{display:grid;grid-template-columns:150px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+@media(max-width:640px){.row{grid-template-columns:118px 1fr 44px}}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.num tr.on td{background:var(--nebg);font-weight:600}
+
+@media(max-width:640px){svg text{font-size:20px!important}}
+.split{display:flex;height:44px;border-radius:8px;overflow:hidden;font-weight:700;color:#fff;margin:10px 0}
+.split div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;min-width:0}
+.chk{display:inline-flex;gap:6px;align-items:center;min-height:36px;font-size:14px}.chk input{width:18px;height:18px}</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 번갈아 제안하는 협상</h1>
+  <p class="mute">경기자 1은 노트북을 사는 사람, 경기자 2는 파는 사람입니다. 경기자 1이 먼저 제안하고, 나눌 이득은 20만 원입니다.</p>
+  <div class="row"><label for="a">경기자 1의 δ₁</label><input id="a" type="range" min="0.01" max="0.99" step="0.01" value="0.9"><output id="oa"></output></div>
+  <div class="row"><label for="b">경기자 2의 δ₂</label><input id="b" type="range" min="0.01" max="0.99" step="0.01" value="0.9"><output id="ob"></output></div>
+  <div class="row"><label for="T">제안 횟수 T</label><input id="T" type="range" min="1" max="12" step="1" value="4"><output id="oT"></output></div>
+  <label class="chk"><input id="inf" type="checkbox">기한 없음</label>
+  <div class="split" id="sp"></div>
+  <svg id="s" viewBox="0 0 560 222" role="img" aria-label="제안 횟수에 따른 경기자 1의 몫"></svg>
+  <div class="scroll"><table class="num" id="t"></table></div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+let a = .9, b = .9, T = 4, inf = false;
+// offers[t] = proposer's share at offer t+1, solved from the last offer backwards
+const solve = n => { const s = Array(n); s[n - 1] = 1; for (let t = n - 2; t >= 0; t--) s[t] = 1 - (t % 2 ? a : b) * s[t + 1]; return s; };
+const f3 = v => String(Math.round(v * 1000) / 1000);
+function draw() {
+  $("oa").textContent = fmt(a); $("ob").textContent = fmt(b); $("oT").textContent = inf ? "∞" : T; $("T").disabled = inf;
+  const X = (1 - b) / (1 - a * b), Z = (1 - a) / (1 - a * b), s = solve(T), v = inf ? X : s[0], price = 80 - 20 * v;
+  $("sp").innerHTML = `<div style="width:${v * 100}%;background:#2563a8">${v > .14 ? "1 : " + f3(v) : ""}</div><div style="width:${100 - v * 100}%;background:#c2571a">${v < .86 ? "2 : " + f3(1 - v) : ""}</div>`;
+  const gx = n => 50 + (n - 1) * 40, gy = y => 176 - y * 150, pts = [...Array(12).keys()].map(i => [i + 1, solve(i + 1)[0]]);
+  $("s").innerHTML = [0, .5, 1].map(y => `<path d="M36 ${gy(y)}H505" stroke="#e6e9ee"/><text x="30" y="${gy(y) + 4}" text-anchor="end">${y}</text>`).join("") + `<path d="M36 ${gy(X)}H505" stroke="#1f7a4d" stroke-width="${inf ? 4 : 2}" stroke-dasharray="6 5"/><text x="558" y="${gy(X) - 7}" text-anchor="end" style="fill:#1f7a4d;font-weight:700">${f3(X)}</text><polyline points="${pts.map(p => gx(p[0]) + "," + gy(p[1])).join(" ")}" fill="none" stroke="#a9c5e4" stroke-width="2"/>` +
+    pts.map(p => `<circle cx="${gx(p[0])}" cy="${gy(p[1])}" r="${!inf && p[0] === T ? 8 : 4}" fill="#2563a8"/><text x="${gx(p[0])}" y="194" text-anchor="middle"${!inf && p[0] === T ? ' class="k"' : ""}>${p[0]}</text>`).join("") + `<text x="36" y="13">경기자 1의 몫 (초록 점선 : 기한 없음)</text><text x="270" y="217" text-anchor="middle">제안 횟수 T</text>`;
+  const head = "<tr><th>제안</th><th>제안자</th><th>제안자의 몫</th><th>상대의 몫</th><th>경기자 1의 몫</th></tr>";
+  const row = (n, p, y, on) => `<tr class="${on ? "on" : ""}"><td>${n}</td><td class="${p === 1 ? "a" : "b"}">경기자 ${p}</td><td>${f3(y)}</td><td>${f3(1 - y)}</td><td>${f3(p === 1 ? y : 1 - y)}</td></tr>`;
+  $("t").innerHTML = head + (inf ? row("홀수 번째", 1, X, 1) + row("짝수 번째", 2, Z) : s.map((y, i) => row(i + 1 === T ? `${T}번째 (마지막)` : `${i + 1}번째`, i % 2 + 1, y, i === 0)).reverse().join(""));
+  const li = [`<b>첫 제안이 바로 수락됩니다.</b> 경기자 1의 몫은 ${f3(v)}이고, 노트북 가격은 ${fmt(price)}만 원입니다.`];
+  if (inf) li.push(`경기자 2는 거절하면 다음에 ${josa(f3(Z), "을", "를")} 얻습니다. 여기에 δ₂를 곱한 지금의 가치 ${f3(b * Z)}만큼만 받습니다.`);
+  else li.push(`마지막 제안자는 경기자 ${T % 2 ? 1 : 2}입니다. ` + (T === 1 ? "한 번만 제안하는 최후통첩 게임과 같습니다." : `표의 위에서부터 읽으면 거꾸로 푼 순서입니다.`));
+  li.push(a === b ? "두 사람의 참을성이 같습니다." : `경기자 ${a > b ? 1 : 2}의 참을성이 더 많습니다.` + (inf && (a > b) !== (v > .5) && Math.abs(v - .5) > 1e-9 ? " 하지만 먼저 제안하는 이점이 더 큽니다." : ""));
+  if (Math.abs(price - 70) < .05) li.push("가격이 70만 원이 되어 이득을 반씩 나눕니다.");
+  $("out").innerHTML = "<ul>" + li.map(x => `<li>${x}</li>`).join("") + "</ul>";
+}
+$("a").oninput = e => { a = +e.target.value; draw(); };
+$("b").oninput = e => { b = +e.target.value; draw(); };
+$("T").oninput = e => { T = +e.target.value; draw(); };
+$("inf").onchange = e => { inf = e.target.checked; draw(); };
+draw();
+</script>
+</body>
+</html>

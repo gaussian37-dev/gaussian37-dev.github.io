@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 전래정리</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;user-select:none}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:128px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.ok{color:var(--ne)}.no{color:#b3261e}
+
+</style>
+</head>
+<body>
+<div class="lab">
+<h1>실습 : 이 보수를 균형으로 만들 수 있을까</h1>
+  <p class="mute">큰 점을 끌어 목표 보수를 정하세요. 초록색은 지금의 할인인자로 얻을 수 있는 부분입니다. (매 기 같은 비율로 섞고, 어기면 영원히 할인하는 방법 기준)</p>
+  <div class="grid">
+    <svg id="s" viewBox="0 0 400 400" role="img" aria-label="두 카페의 평균 보수" style="touch-action:none;cursor:crosshair"></svg>
+    <div>
+      <div class="row"><label for="d">할인인자 δ</label><input id="d" type="range" min="0.3" max="0.99" step="0.01" value="0.7"><output id="od"></output></div><div class="row"><label for="x">카페 1의 목표</label><input id="x" type="range" min="2" max="8" step="0.1" value="5.5"><output id="ox"></output></div><div class="row"><label for="y">카페 2의 목표</label><input id="y" type="range" min="2" max="8" step="0.1" value="5.5"><output id="oy"></output></div>
+      <div class="scroll"><table class="num" id="t"></table></div>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const O = 40, W = 340, X = v => O + v / 9 * W, Y = v => 400 - O - v / 9 * W, poly = p => p.map(q => X(q[0]) + "," + Y(q[1])).join(" ");
+// The triangle (R,R), (P,P) and the closer corner covers each half of the feasible set.
+function mix(x, y) { const s = x >= y, hi = s ? x : y, lo = s ? y : x, k = (hi - lo) / 6, r = (hi - 8 * k - 4 * (1 - k)) / 2; return {rr: r, tt: k, pp: 1 - k - r, one: s}; }
+function draw() {
+  const d = +$("d").value, x = +$("x").value, y = +$("y").value, m = mix(x, y), feas = m.rr > -1e-9 && m.pp > -1e-9, ir = x > 4 + 1e-9 && y > 4 + 1e-9, lo = 2 + 2 / d;
+  $("od").textContent = d.toFixed(2); $("ox").textContent = fmt(x); $("oy").textContent = fmt(y);
+  let h = ""; for (let v = 0; v <= 8; v += 2) h += `<path d="M${X(v)} ${Y(0)}V${Y(9)}M${X(0)} ${Y(v)}H${X(9)}" stroke="#eceef2"/><text x="${X(v)}" y="${Y(0) + 17}" text-anchor="middle">${v}</text>${v ? `<text x="${O - 7}" y="${Y(v) + 4}" text-anchor="end">${v}</text>` : ""}`;
+  h += `<polygon points="${poly([[4, 4], [2, 8], [6, 6], [8, 2]])}" fill="#e3effb" stroke="#2563a8" stroke-width="1.5"/>`;
+  if (lo <= 6 + 1e-9) h += `<polygon points="${poly([[lo, lo], [lo, 9 - lo / 2], [6, 6], [9 - lo / 2, lo]])}" fill="#8fd0ab" stroke="#1f7a4d" stroke-width="1.5"/>`;
+  h += `<polygon points="${poly([[4, 4], [4, 7], [6, 6], [7, 4]])}" fill="none" stroke="#1f2430" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  h += `<path d="M${X(0)} ${Y(9)}V${Y(0)}H${X(9)}" fill="none" stroke="#1f2430" stroke-width="1.5"/>`;
+  for (const [a, b, s, dx, dy, an] of [[6, 6, "둘 다 정가", 8, -8, "start"], [4, 4, "둘 다 할인", -8, 16, "end"], [8, 2, "카페 1만 할인", -4, 20, "middle"], [2, 8, "카페 2만 할인", 6, -10, "middle"]]) h += `<circle cx="${X(a)}" cy="${Y(b)}" r="4.5" fill="#1f2430"/><text x="${X(a) + dx}" y="${Y(b) + dy}" text-anchor="${an}" style="fill:#1f2430">${s}</text>`;
+  h += `<text x="${X(9)}" y="${Y(0) + 33}" text-anchor="end">카페 1의 평균 보수</text><text x="4" y="${Y(9) - 8}">카페 2의 평균 보수</text>`;
+  h += `<circle cx="${X(x)}" cy="${Y(y)}" r="10" fill="#c2571a" stroke="#fff" stroke-width="3" style="cursor:grab"/>`;
+  $("s").innerHTML = h;
+  const pc = v => fmt(Math.max(0, v) * 100) + "%", n1 = 2 / (x - 2), n2 = 2 / (y - 2), need = Math.max(n1, n2);
+  $("t").innerHTML = feas ? `<tr><th>매 기의 행동</th><th>비율</th></tr><tr><td>(정가, 정가)</td><td>${pc(m.rr)}</td></tr><tr><td>(할인, 할인)</td><td>${pc(m.pp)}</td></tr><tr><td>${m.one ? "(할인, 정가)" : "(정가, 할인)"}</td><td>${pc(m.tt)}</td></tr>` : "";
+  let o; const four = Math.abs(x - 4) < 1e-9 && Math.abs(y - 4) < 1e-9;
+  if (!feas) o = "<li>네 결과를 어떻게 섞어도 만들 수 없는 보수입니다. 파란 사각형 안으로 옮겨 보세요.</li>";
+  else if (four) o = '<li>매일 (할인, 할인)을 하는 보수입니다. <b class="ok">할인인자와 관계없이 균형입니다.</b></li>';
+  else if (!ir) o = `<li>${x <= 4 + 1e-9 ? "카페 1" : "카페 2"}의 보수가 최소최대 보수 4보다 크지 않습니다. 약속을 어겨도 잃을 것이 없어 이 방법으로는 유지할 수 없습니다.</li>`;
+  else o = `<li>필요한 할인인자 : 카페 1은 ${n1.toFixed(3)}, 카페 2는 ${n2.toFixed(3)}, 따라서 <b>${need.toFixed(3)}</b>${need > 1 ? "" : " 이상"}</li><li>${d >= need - 1e-9 ? '<b class="ok">지금의 할인인자로 유지할 수 있습니다.</b>' : `<b class="no">지금의 할인인자로는 ${n1 > n2 + 1e-9 ? "카페 1이" : n2 > n1 + 1e-9 ? "카페 2가" : "두 카페 모두"} 약속을 어깁니다.</b>`}</li>`;
+  $("out").innerHTML = `<ul>${o}</ul>`;
+}
+const at = e => { const r = $("s").getBoundingClientRect(), k = 400 / r.width, q = v => Math.min(8, Math.max(2, Math.round(v * 10) / 10)); $("x").value = q(((e.clientX - r.left) * k - O) / W * 9); $("y").value = q((400 - O - (e.clientY - r.top) * k) / W * 9); draw(); };
+let on = false; $("s").onpointerdown = e => { on = true; $("s").setPointerCapture(e.pointerId); at(e); }; $("s").onpointermove = e => { if (on) at(e); }; $("s").onpointerup = $("s").onpointercancel = () => { on = false; };
+document.querySelectorAll("input").forEach(e => e.oninput = draw); draw();
+</script>
+</body>
+</html>

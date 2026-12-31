@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 최소극대화</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+svg.drag{cursor:crosshair}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:112px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 보장받는 보수</h1>
+  <p class="mute">나는 위쪽 또는 아래쪽 행을, 상대는 왼쪽 또는 오른쪽 열을 고릅니다. 표에는 내 보수만 적혀 있고, 상대는 내 보수를 줄이려고 합니다.</p>
+  <div class="bar"><label for="ex">예제</label><select id="ex"><option value="50,90,80,60">승부차기</option><option value="55,60,45,70">방송사 (안장점)</option><option value="2,0,4,-1">좁은 다리 (내 보수만)</option><option value="1,-1,-1,1">홀짝</option></select><button id="rnd">무작위 게임</button></div>
+  <div class="grid">
+    <svg id="s" class="drag" viewBox="0 0 400 340" role="img" aria-label="내 비율에 따른 기대보수와 최솟값"></svg>
+    <div>
+      <div class="scroll"><table id="m"></table></div>
+      <div class="row"><label for="p">위쪽 비율 p</label><input id="p" type="range" min="0" max="1" step="0.01" value="0.5"><output id="op"></output></div>
+      <div class="bar"><button id="best" class="main">꼭대기로</button></div>
+      <div class="scroll"><table class="num" id="t"></table></div>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+let A = [[50, 90], [80, 60]], p = .5;
+const O = 46, W = 326, T = 24, H = 266, X = v => O + v * W;
+const L = (j, p) => p * A[0][j] + (1 - p) * A[1][j], mn = p => Math.min(L(0, p), L(1, p));
+const f3 = v => String(Math.round(v * 1000) / 1000).replace("-", "\u2212");
+function cross() { const a = L(0, 0) - L(1, 0), b = L(0, 1) - L(1, 1); return Math.abs(a - b) < 1e-12 ? null : a / (a - b); }
+function top_() { const c = cross(), P = [0, 1]; if (c !== null && c > 0 && c < 1) P.push(c); return P.reduce((a, b) => mn(b) > mn(a) + 1e-12 ? b : a); }
+function qstar() { const c = A[1][1] - A[0][1], d = A[0][0] - A[0][1] - A[1][0] + A[1][1], P = [0, 1], mx = q => Math.max(q * A[0][0] + (1 - q) * A[0][1], q * A[1][0] + (1 - q) * A[1][1]); if (Math.abs(d) > 1e-12 && c / d > 0 && c / d < 1) P.push(c / d); const q = P.reduce((a, b) => mx(b) < mx(a) - 1e-12 ? b : a); return [q, mx(q)]; }
+function table() {
+  $("m").innerHTML = `<tr><th></th><th>왼쪽</th><th>오른쪽</th></tr>` + [0, 1].map(i => `<tr><th>${i ? "아래" : "위"}</th>${[0, 1].map(j => `<td><input class="a" inputmode="text" data-k="${i}${j}" aria-label="${i ? "아래" : "위"}, ${j ? "오른쪽" : "왼쪽"}일 때 내 보수" value="${A[i][j]}"></td>`).join("")}</tr>`).join("");
+  $("m").querySelectorAll("input").forEach(x => x.oninput = () => { const ok = /^\s*[-\u2212]?\d*\.?\d+\s*$/.test(x.value); x.classList.toggle("bad", !ok); if (ok) { A[x.dataset.k[0]][x.dataset.k[1]] = parseFloat(x.value.replace("\u2212", "-")); draw(); } });
+}
+function draw() {
+  const all = A.flat(), lo0 = Math.min(...all), hi0 = Math.max(...all), pad = (hi0 - lo0 || 1) * .12, lo = lo0 - pad, hi = hi0 + pad, Y = v => T + H - (v - lo) / (hi - lo) * H;
+  let h = "";
+  for (const v of [0, .25, .5, .75, 1]) h += `<path d="M${X(v)} ${T}V${T + H}" stroke="#eceef2"/><text x="${X(v)}" y="${T + H + 18}" text-anchor="middle">${v}</text>`;
+  [...new Set(all)].forEach(v => h += `<path d="M${O} ${Y(v)}H${O + W}" stroke="#eceef2"/><text x="${O - 7}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`);
+  h += `<path d="M${O} ${T}V${T + H}H${O + W}" fill="none" stroke="#1f2430" stroke-width="1.5"/>`;
+  h += `<path d="M${X(0)} ${Y(L(0, 0))}L${X(1)} ${Y(L(0, 1))}" stroke="#2563a8" stroke-width="3"/><path d="M${X(0)} ${Y(L(1, 0))}L${X(1)} ${Y(L(1, 1))}" stroke="#c2571a" stroke-width="3"/>`;
+  const c = cross(), P = [0, ...(c !== null && c > 0 && c < 1 ? [c] : []), 1], t = top_();
+  h += `<polyline points="${P.map(v => X(v) + "," + Y(mn(v))).join(" ")}" fill="none" stroke="#1f2430" stroke-width="7" stroke-opacity=".55" stroke-linejoin="round"/>`;
+  h += `<circle cx="${X(t)}" cy="${Y(mn(t))}" r="7" fill="#1f7a4d"/><path d="M${X(p)} ${T}V${T + H}" stroke="#666d78" stroke-dasharray="5 4"/><circle cx="${X(p)}" cy="${Y(mn(p))}" r="9" fill="#fff" fill-opacity=".8" stroke="#1f2430" stroke-width="3"/><text x="${O + W}" y="${T + H + 38}" text-anchor="end">내가 위쪽을 고를 확률 p</text><text x="8" y="14">내 기대보수</text>`;
+  $("s").innerHTML = h; $("p").value = p; $("op").textContent = fmt(p);
+  $("t").innerHTML = `<tr><th>상대의 선택</th><th>내 기대보수</th></tr><tr><td class="a">왼쪽 (파란 선)</td><td>${fmt(L(0, p))}</td></tr><tr><td class="b">오른쪽 (주황 선)</td><td>${fmt(L(1, p))}</td></tr><tr><td><b>최악의 경우</b></td><td><b>${fmt(mn(p))}</b></td></tr>`;
+  const r = Math.max(Math.min(...A[0]), Math.min(...A[1])), k = Math.min(Math.max(A[0][0], A[1][0]), Math.max(A[0][1], A[1][1])), q = qstar();
+  $("out").innerHTML = `<ul><li>순수전략만 쓰면 : 최소극대값 ${fmt(r)}, 최대극소값 ${fmt(k)}${r === k ? " (같으므로 안장점이 있습니다)" : ` (간격 ${fmt(k - r)})`}</li><li>섞어 쓰면 : p = ${f3(t)}에서 최소극대값 ${fmt(mn(t))}, 상대는 왼쪽을 ${f3(q[0])}의 확률로 골라 최대극소값 ${fmt(q[1])}. 두 값이 같습니다.</li>${c === null || c < 0 || c > 1 ? "<li>두 직선이 0과 1 사이에서 만나지 않으므로 꼭대기는 끝점에 있습니다.</li>" : ""}</ul>`;
+}
+function pointer(ev) { const r = $("s").getBoundingClientRect(); p = Math.min(1, Math.max(0, Math.round(((ev.clientX - r.left) * 400 / r.width - O) / W * 100) / 100)); draw(); }
+$("s").onpointerdown = ev => { $("s").setPointerCapture(ev.pointerId); pointer(ev); };
+$("s").onpointermove = ev => { if (ev.buttons) pointer(ev); };
+$("p").oninput = ev => { p = +ev.target.value; draw(); };
+$("best").onclick = () => { p = top_(); draw(); };
+const load = v => { A = [[v[0], v[1]], [v[2], v[3]]]; table(); draw(); };
+$("ex").onchange = ev => load(ev.target.value.split(",").map(Number));
+$("rnd").onclick = () => load(Array.from({length: 4}, () => Math.floor(Math.random() * 19) - 9));
+load([50, 90, 80, 60]);
+</script>
+</body>
+</html>
