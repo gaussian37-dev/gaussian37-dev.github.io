@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 순차적 합작투자</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block}
+svg text{font-size:13px;fill:var(--mute)}
+svg .k{fill:var(--ink);font-weight:700}
+.row{display:grid;grid-template-columns:150px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+@media(max-width:640px){.row{grid-template-columns:118px 1fr 44px}}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.num tr.on td{background:var(--nebg);font-weight:600}
+
+#s{touch-action:none;cursor:crosshair;user-select:none}</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 두 팀이 나누어 맡는 작업</h1>
+  <p class="mute">필요한 작업은 모두 10입니다. 슬라이더를 움직이거나 왼쪽 지도를 눌러 조건을 바꾸어 보세요.</p>
+  <div class="row"><label for="V">완성의 이득 V</label><input id="V" type="range" min="2" max="300" step="1" value="64"><output id="oV"></output></div>
+  <div class="row"><label for="d">할인인자 δ</label><input id="d" type="range" min="0.01" max="0.99" step="0.01" value="0.64"><output id="od"></output></div>
+  <div class="row"><label for="x">팀 1의 작업 x₁</label><input id="x" type="range" min="0" max="10" step="0.1"><output id="ox"></output></div>
+  <div class="grid"><svg id="s" viewBox="0 0 360 300" role="img" aria-label="이득과 할인인자로 나눈 네 구간"></svg><svg id="p" viewBox="0 0 360 300" role="img" aria-label="팀 1의 작업량에 따른 보수"></svg></div>
+  <div class="bar"><button class="main" id="eq">균형의 작업량으로</button></div>
+  <div class="scroll"><table class="num" id="t"></table></div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const R = 10; let V = 64, d = .64, x = 2;
+const x2 = a => a >= R ? 0 : (R - a) ** 2 <= V + 1e-9 ? R - a : 0;
+const pay = a => a >= R ? [V - a * a, V] : a + x2(a) >= R - 1e-9 ? [d * V - a * a, V - x2(a) ** 2] : [-a * a, 0];
+function eq() { if (V >= 100) return V * (1 - d) > 100 + 1e-9 ? ["A", 10] : ["B", 0]; return d * V >= (R - Math.sqrt(V)) ** 2 - 1e-9 ? ["C", R - Math.sqrt(V)] : ["D", 0]; }
+const X = v => 44 + v * 300, Y = v => 262 - v * 80;
+const NM = {A:"팀 1이 혼자 완성", B:"팀 2가 혼자 완성", C:"나누어 맡음", D:"아무도 하지 않음"};
+function draw() {
+  const [k, e] = eq(), c = pay(x), b = pay(e);
+  $("V").value = V; $("d").value = d; $("x").value = x; $("oV").textContent = fmt(V); $("od").textContent = fmt(d); $("ox").textContent = fmt(x);
+  const D = [...Array(101).keys()].map(i => i / 100), P = l => l.map(p => X(p[0]) + "," + Y(p[1])).join(" ");
+  const a = D.map(t => [t, Math.min(3, t < 1 ? 1 / (1 - t) : 3)]), g = D.map(t => [t, 1 / (1 + Math.sqrt(t)) ** 2]);
+  const lab = (t, x, y) => `<text x="${X(x)}" y="${Y(y)}" text-anchor="middle" class="k" style="font-size:${t === k ? 22 : 16}px">${t}</text>`;
+  $("s").innerHTML = `<rect x="44" y="22" width="300" height="240" fill="#fdeadb"/><polygon points="${P([[1, 3], [0, 3], ...a])}" fill="#e3effb"/><rect x="44" y="${Y(1)}" width="300" height="80" fill="#dff3e7"/><polygon points="${P([[1, 0], [0, 0], ...g])}" fill="#f0f1f4"/><polyline points="${P(a.filter(p => p[1] < 3))}" fill="none" stroke="#1f2430"/><path d="M44 ${Y(1)}H344" stroke="#1f2430"/><polyline points="${P(g)}" fill="none" stroke="#1f2430"/><path d="M44 22V262H344" fill="none" stroke="#1f2430" stroke-width="1.5"/>` +
+    lab("A", .22, 2.2) + lab("B", .75, 1.6) + lab("C", .8, .58) + lab("D", .5, .08) + [0, .5, 1].map(v => `<text x="${X(v)}" y="280" text-anchor="middle">${v}</text>`).join("") + [0, 100, 200, 300].map(v => `<text x="38" y="${Y(v / 100) + 4}" text-anchor="end">${v}</text>`).join("") +
+    `<text x="194" y="297" text-anchor="middle">할인인자 δ</text><text x="44" y="15" text-anchor="middle">V</text><circle cx="${X(d)}" cy="${Y(V / 100)}" r="8" fill="#fff" stroke="#1f2430" stroke-width="3"/>`;
+  const lo = -100, hi = Math.max(40, d * V, V - 100) * 1.1, W = v => 44 + v * 30, U = v => 262 - (v - lo) / (hi - lo) * 236;
+  const th = Math.max(0, R - Math.sqrt(V)), curve = (s, t, f) => t > s ? `<polyline points="${[...Array(41).keys()].map(i => { const z = s + (t - s) * i / 40; return W(z) + "," + U(f(z)); }).join(" ")}" fill="none" stroke="#2563a8" stroke-width="3"/>` : "";
+  $("p").innerHTML = `<path d="M44 22V262M44 ${U(0)}H344" stroke="#1f2430" stroke-width="1.5"/>` + [0, 2, 4, 6, 8, 10].map(v => `<text x="${W(v)}" y="280" text-anchor="middle">${v}</text>`).join("") + [-100, 0, Math.round(hi / 1.1)].map(v => `<text x="40" y="${U(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join("") +
+    curve(0, Math.min(th, 10), z => -z * z) + curve(th, 10, z => d * V - z * z) + `<circle cx="${W(10)}" cy="${U(V - 100)}" r="4.5" fill="#2563a8"/><circle cx="${W(e)}" cy="${U(b[0])}" r="10" fill="none" stroke="#1f7a4d" stroke-width="3"/><circle cx="${W(x)}" cy="${U(c[0])}" r="6" fill="#2563a8"/><text x="50" y="15">팀 1의 보수 (초록 원 : 균형)</text><text x="194" y="297" text-anchor="middle">팀 1의 작업 x₁</text>`;
+  const r = (n, a, p, on) => `<tr class="${on}"><td>${n}</td>` + [a, x2(a), p[0], p[1]].map(z => `<td>${fmt(z)}</td>`).join("") + "</tr>";
+  $("t").innerHTML = "<tr><th></th><th>팀 1 작업</th><th>팀 2 작업</th><th>팀 1 보수</th><th>팀 2 보수</th></tr>" + r("지금", x, c, "") + r("균형", e, b, "on");
+  const li = [`<b>구간 ${k} : ${NM[k]}</b>`], diff = b[0] - c[0], done = x + x2(x) >= R - 1e-9;
+  li.push(x >= R ? "팀 1이 혼자 완성하여 기다리지 않고 이득을 얻습니다." : done ? `남은 ${fmt(R - x)}의 비용 ${josa(fmt((R - x) ** 2), "이", "가")} V보다 크지 않으므로 팀 2가 마무리합니다.` : `남은 ${fmt(R - x)}의 비용 ${josa(fmt((R - x) ** 2), "이", "가")} V보다 크므로 팀 2는 마무리하지 않습니다.`);
+  li.push(diff < .005 ? "지금 작업량이 팀 1에게 가장 좋습니다." : `균형의 작업량으로 바꾸면 팀 1의 보수가 ${fmt(diff)}만큼 늘어납니다.`);
+  if (k === "D" && (1 + d) * V > 50) li.push("두 팀이 5씩 나누면 이득의 합이 비용의 합보다 크지만, 약속을 믿을 수 없어 시작하지 않습니다.");
+  $("out").innerHTML = "<ul>" + li.map(z => `<li>${z}</li>`).join("") + "</ul>";
+}
+$("V").oninput = e => { V = +e.target.value; x = eq()[1]; draw(); };
+$("d").oninput = e => { d = +e.target.value; x = eq()[1]; draw(); };
+$("x").oninput = e => { x = +e.target.value; draw(); };
+$("eq").onclick = () => { x = eq()[1]; draw(); };
+const pt = e => { const r = $("s").getBoundingClientRect(), s = 360 / r.width; d = Math.min(.99, Math.max(.01, Math.round(((e.clientX - r.left) * s - 44) / 3) / 100)); V = Math.min(300, Math.max(2, Math.round((262 - (e.clientY - r.top) * s) / .8))); x = eq()[1]; draw(); };
+$("s").onpointerdown = e => { $("s").setPointerCapture(e.pointerId); pt(e); };
+$("s").onpointermove = e => { if (e.buttons) pt(e); };
+draw();
+</script>
+</body>
+</html>

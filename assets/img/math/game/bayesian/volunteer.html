@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 비용을 모르는 공공재 게임</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:132px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.big{font-size:26px;font-weight:700;line-height:1.3}
+.box{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin:8px 0}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 나설까, 기다릴까</h1>
+  <p class="mute">한 명이라도 나서면 모두 1을 얻습니다. 각자의 비용은 0과 c̄ 사이에서 고르게 정해지고 자신의 비용만 압니다. 비용이 기준값보다 작으면 나섭니다.</p>
+  <div class="grid">
+    <svg id="s" viewBox="0 0 400 340" role="img" aria-label="내 기준값에 따른 기대보수"></svg>
+    <div>
+      <div class="row"><label for="cb">비용의 최댓값 c̄</label><input id="cb" type="range" min="1.1" max="4" step="0.1" value="2"><output id="ocb"></output></div>
+      <div class="row"><label for="n">전체 인원</label><input id="n" type="range" min="2" max="30" step="1" value="2"><output id="on"></output></div>
+      <div class="row"><label for="ot" class="b">다른 사람의 기준값</label><input id="ot" type="range" min="0" max="1" step="0.01" value="0.67"><output id="oot"></output></div>
+      <div class="row"><label for="me" class="a">내 기준값</label><input id="me" type="range" min="0" max="1" step="0.01" value="0.3"><output id="ome"></output></div>
+      <div class="bar"><button id="eq">모두 균형 기준값으로</button><button id="run" class="main">100번 해 보기</button></div>
+      <table class="num" id="t"></table>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+let sim = null, O = .667, M = .3;
+const V = () => [+$("cb").value, +$("n").value];
+const others = (o, C, n) => 1 - (1 - Math.min(1, o / C)) ** (n - 1);
+const pay = (m, o, C, n) => { const F = Math.min(1, m / C); return F - m * m / (2 * C) + (1 - F) * others(o, C, n); };
+function eq(C, n) { let l = 0, h = 1; for (let i = 0; i < 60; i++) { const m = (l + h) / 2; if (m < (1 - m / C) ** (n - 1)) l = m; else h = m; } return (l + h) / 2; }
+function draw() {
+  const [C, n] = V(), e = eq(C, n), z = others(O, C, n), best = 1 - z;
+  $("ocb").textContent = fmt(C); $("on").textContent = n + "명"; $("oot").textContent = O.toFixed(2); $("ome").textContent = M.toFixed(2); $("ot").value = O; $("me").value = M;
+  const P = [...Array(101)].map((_, i) => pay(i / 100, O, C, n)), top = Math.max(...P), bot = Math.min(...P), sp = Math.max(top - bot, .05), lo = Math.max(0, bot - sp * .25), hi = top + sp * .25;
+  const X = v => 50 + v * 325, Y = v => 285 - (v - lo) / (hi - lo) * 240;
+  let h = "";
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; h += `<path d="M50 ${Y(v)}H375" stroke="#eceef2"/><text x="44" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(2)}</text>`; }
+  [0, .2, .4, .6, .8, 1].forEach(v => h += `<text x="${X(v)}" y="303" text-anchor="middle">${v}</text>`);
+  h += `<path d="M50 45V285H375" fill="none" stroke="#1f2430" stroke-width="1.5"/><path d="M${X(best)} 285V${Y(pay(best, O, C, n))}" stroke="#1f7a4d" stroke-width="2" stroke-dasharray="5 4"/><polyline points="${P.map((v, i) => X(i / 100) + "," + Y(v)).join(" ")}" fill="none" stroke="#2563a8" stroke-width="3"/>`;
+  h += `<circle cx="${X(best)}" cy="${Y(pay(best, O, C, n))}" r="6" fill="#1f7a4d"/><text x="${Math.min(330, Math.max(90, X(best)))}" y="${Y(pay(best, O, C, n)) - 12}" text-anchor="middle" style="fill:#1f7a4d;font-weight:700">가장 좋은 기준값 ${best.toFixed(2)}</text><circle cx="${X(M)}" cy="${Y(pay(M, O, C, n))}" r="8" fill="#fff" stroke="#2563a8" stroke-width="3"/><text x="375" y="326" text-anchor="end">내 기준값</text><text x="6" y="24">내 기대보수</text>`;
+  $("s").innerHTML = h;
+  const any = 1 - (1 - Math.min(1, M / C)) * (1 - z);
+  $("t").innerHTML = `<tr><th></th><th>계산값</th><th>${sim ? "100번의 결과" : ""}</th></tr><tr><td>내 평균 보수</td><td>${pay(M, O, C, n).toFixed(3)}</td><td>${sim ? sim[0].toFixed(3) : ""}</td></tr><tr><td>내가 나선 비율</td><td>${fmt(Math.min(1, M / C) * 100)}%</td><td>${sim ? sim[1] + "%" : ""}</td></tr><tr><td>누군가 나선 비율</td><td>${fmt(any * 100)}%</td><td>${sim ? sim[2] + "%" : ""}</td></tr><tr><td>균형 기준값</td><td>${e.toFixed(3)}</td><td></td></tr>`;
+  const gap = pay(best, O, C, n) - pay(M, O, C, n);
+  $("out").innerHTML = `<ul><li>다른 사람 중 누군가 나설 확률은 ${fmt(z * 100)}%이므로, 비용이 1 − ${z.toFixed(2)} = ${best.toFixed(2)}보다 작을 때 나서는 것이 가장 좋습니다.</li><li>${gap < .0002 ? (Math.abs(O - e) < .006 ? "나와 다른 사람 모두 균형 기준값을 사용하고 있습니다. 기준값을 옮겨도 이득이 없습니다." : "다른 사람의 기준값에 대한 최적대응입니다. 하지만 다른 사람도 기준값을 바꾸고 싶어 하므로 균형은 아닙니다.") : `지금 기준값은 ${josa(M < best ? "너무 자주 기다리는 쪽" : "너무 자주 나서는 쪽", "이", "")}며, 기대보수를 ${gap.toFixed(3)}만큼 더 늘릴 수 있습니다.`}</li></ul>`;
+}
+$("cb").oninput = $("n").oninput = () => { sim = null; draw(); };
+$("ot").oninput = e => { O = +e.target.value; sim = null; draw(); };
+$("me").oninput = e => { M = +e.target.value; sim = null; draw(); };
+$("eq").onclick = () => { O = M = eq(...V()); sim = null; draw(); };
+$("run").onclick = () => { const [C, n] = V(); let u = 0, a = 0, b = 0; for (let k = 0; k < 100; k++) { const c = Math.random() * C, me = c < M; let o = false; for (let j = 1; j < n; j++) if (Math.random() * C < O) o = true; u += me ? 1 - c : o ? 1 : 0; a += me; b += me || o; } sim = [u / 100, a, b]; draw(); };
+draw();
+</script>
+</body>
+</html>

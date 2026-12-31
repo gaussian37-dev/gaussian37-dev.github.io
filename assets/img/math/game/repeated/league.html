@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 반복 죄수의 딜레마 리그</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;user-select:none}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:128px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.ok{color:var(--ne)}.no{color:#b3261e}
+
+.cnt{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.ctl{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 6px 4px 10px;font-size:14px}
+.ctl button{min-height:32px;min-width:32px;padding:0}.ctl output{min-width:14px;text-align:center;font-weight:600}
+.heat{border-spacing:2px;margin:0}.heat td{border:0;border-radius:4px;padding:6px 5px;font-size:13px;min-width:36px}.heat th{font-size:12px}
+</style>
+</head>
+<body>
+<div class="lab">
+<h1>실습 : 나만의 액설로드 대회</h1>
+  <p class="mute">보수는 카페 게임과 같습니다. (둘 다 정가 6, 둘 다 할인 4, 혼자 할인 8, 혼자 정가 2) 한 경기는 200번이고, 점수는 한 번에 얻은 평균입니다.</p>
+  <div class="bar"><label for="e">실수할 확률</label><select id="e"><option value="0">0%</option><option value="0.01">1%</option><option value="0.05">5%</option><option value="0.1">10%</option></select><button id="go" class="main">리그 다시 열기</button><button id="one">한 명씩</button></div>
+  <div id="p" class="cnt"></div>
+  <div class="grid">
+    <div class="scroll"><table class="num" id="t"></table></div>
+    <div><p class="mute" style="margin:4px 0">왼쪽 전략이 위쪽 전략을 만났을 때의 평균 점수</p><div class="scroll"><table id="m" class="heat"></table></div></div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+// A strategy sees both past move lists (1 = cooperate) and returns the intended move.
+const L = 200, S = [
+  ["항상 협조", "협조", () => 1], ["항상 배신", "배신", () => 0],
+  ["방아쇠", "방아", (a, b, m) => { const n = a.length; if (n && (!a[n - 1] || !b[n - 1])) m.x = 1; return m.x ? 0 : 1; }],
+  ["2기간 보복", "2기", (a, b, m) => { const n = a.length; if (m.k > 0) { m.k--; return 0; } if (n && !m.back && (!a[n - 1] || !b[n - 1])) { m.k = 1; m.back = 1; return 0; } m.back = 0; return 1; }],
+  ["팃포탯", "팃탯", (a, b) => b.length ? b[b.length - 1] : 1],
+  ["팃포투탯", "투탯", (a, b) => { const n = b.length; return n > 1 && !b[n - 1] && !b[n - 2] ? 0 : 1; }],
+  ["파블로프", "파블", (a, b) => { const n = a.length; return !n || a[n - 1] === b[n - 1] ? 1 : 0; }]];
+const PAY = [[4, 8], [2, 6]];
+let seed = 7, c = S.map(() => 1);
+const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+function match(i, j, e) { const a = [], b = [], p = {}, q = {}; let u = 0, v = 0; for (let t = 0; t < L; t++) { let x = S[i][2](a, b, p), y = S[j][2](b, a, q); if (e && rnd() < e) x = 1 - x; if (e && rnd() < e) y = 1 - y; a.push(x); b.push(y); u += PAY[x][y]; v += PAY[y][x]; } return [u / L, v / L]; }
+let M = [];
+function play() { const e = +$("e").value, n = e ? 40 : 1; M = S.map(() => []); for (let i = 0; i < S.length; i++) for (let j = i; j < S.length; j++) { let u = 0, v = 0; for (let k = 0; k < n; k++) { const r = match(i, j, e); u += r[0]; v += r[1]; } if (i === j) M[i][i] = (u + v) / 2 / n; else { M[i][j] = u / n; M[j][i] = v / n; } } draw(); }
+const score = i => S.reduce((s, _, j) => s + c[j] * M[i][j], 0) / c.reduce((a, b) => a + b, 0);
+function draw() {
+  $("p").innerHTML = S.map((s, i) => `<span class="ctl"><b>${s[0]}</b><button data-i="${i}" data-d="-1" aria-label="${s[0]} 줄이기"${c[i] ? "" : " disabled"}>−</button><output>${c[i]}</output><button data-i="${i}" data-d="1" aria-label="${s[0]} 늘리기"${c[i] < 9 ? "" : " disabled"}>+</button></span>`).join("");
+  const on = S.map((_, i) => i).filter(i => c[i]);
+  if (!on.length) { $("t").innerHTML = $("m").innerHTML = ""; $("out").textContent = "참가자를 한 명 이상 넣어 주세요."; return; }
+  const r = on.map(i => [i, score(i)]).sort((a, b) => b[1] - a[1]);
+  $("t").innerHTML = "<tr><th>전략</th><th>인원</th><th>평균 점수</th><th>순위</th></tr>" + r.map(([i, v]) => `<tr><td>${S[i][0]}</td><td>${c[i]}</td><td>${v.toFixed(2)}</td><td>${1 + r.filter(k => k[1] > v + 1e-9).length}</td></tr>`).join("");
+  $("m").innerHTML = `<tr><th></th>${on.map(j => `<th>${S[j][1]}</th>`).join("")}</tr>` + on.map(i => `<tr><th>${S[i][1]}</th>${on.map(j => { const v = M[i][j], k = Math.max(0, Math.min(1, (v - 2) / 6)); return `<td style="background:hsl(210 70% ${97 - k * 35}%)">${v.toFixed(1)}</td>`; }).join("")}</tr>`).join("");
+  const top = r.filter(k => k[1] > r[0][1] - 1e-9).map(k => S[k[0]][0]), all = c.reduce((a, b) => a + b, 0), avg = on.reduce((s, i) => s + c[i] * score(i), 0) / all;
+  $("out").innerHTML = `<ul><li>1위 : <b>${top.join(", ")}</b> (${r[0][1].toFixed(2)}점)</li><li>참가자 전체의 평균 : ${avg.toFixed(2)}점 (모두 협조하면 6, 모두 배신하면 4)</li></ul>`;
+}
+$("p").onclick = ev => { const b = ev.target.closest("button"); if (!b) return; const i = +b.dataset.i, d = b.dataset.d; c[i] += +d; draw(); const f = $("p").querySelector(`button[data-i="${i}"][data-d="${d}"]`); if (f && !f.disabled) f.focus(); };
+$("go").onclick = $("e").onchange = play; $("one").onclick = () => { c = S.map(() => 1); draw(); }; play();
+</script>
+</body>
+</html>

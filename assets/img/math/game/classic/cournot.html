@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 쿠르노 경쟁</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+svg.drag{cursor:crosshair}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:112px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 기업 1이 되어 생산량 정하기</h1>
+  <p class="mute">가격 = 100 − (두 기업의 생산량 합), 생산 비용은 한 단위에 10입니다. 두 기업은 동시에 결정합니다.</p>
+  <div class="bar"><label for="op">상대</label><select id="op"><option value="br">지난 라운드에 최적대응</option><option value="ne">항상 쿠르노 (30)</option><option value="co">항상 담합 (22.5)</option><option value="tt">따라 하기</option></select><button id="reset">처음부터</button></div>
+  <div class="grid">
+    <svg id="s" viewBox="0 0 400 400" role="img" aria-label="두 기업의 생산량과 최적대응 직선"></svg>
+    <div>
+      <div class="row"><label for="q" class="a">내 생산량 q₁</label><input id="q" type="range" min="0" max="90" step="0.5" value="30"><output id="oq"></output></div>
+      <div class="bar"><button id="go" class="main">생산하기</button><button id="br">지난 상대에 최적대응</button></div>
+      <div class="scroll"><table class="num" id="t"></table></div>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const O = 42, W = 330, X = v => O + v / 100 * W, Y = v => 400 - O - v / 100 * W;
+const br = o => Math.max(0, (90 - o) / 2), price = (x, y) => Math.max(0, 100 - x - y), prof = (x, y) => (price(x, y) - 10) * x;
+let H = [];
+function rival() { const l = H[H.length - 1]; return {br: l ? br(l[0]) : 45, ne: 30, co: 22.5, tt: l ? l[0] : 22.5}[$("op").value]; }
+function draw() {
+  let h = "";
+  for (let v = 0; v <= 100; v += 20) h += `<path d="M${X(v)} ${Y(0)}V${Y(100)}M${X(0)} ${Y(v)}H${X(100)}" stroke="#eceef2"/><text x="${X(v)}" y="${Y(0) + 17}" text-anchor="middle">${v}</text>${v ? `<text x="${O - 7}" y="${Y(v) + 4}" text-anchor="end">${v}</text>` : ""}`;
+  h += `<path d="M${X(0)} ${Y(100)}V${Y(0)}H${X(100)}" fill="none" stroke="#1f2430" stroke-width="1.5"/><path d="M${X(45)} ${Y(0)}L${X(0)} ${Y(90)}" stroke="#2563a8" stroke-width="3"/><path d="M${X(0)} ${Y(45)}L${X(90)} ${Y(0)}" stroke="#c2571a" stroke-width="3"/>`;
+  h += `<text x="${X(15)}" y="${Y(70)}" style="fill:#2563a8;font-weight:700">내 최적대응</text><text x="${X(62)}" y="${Y(20)}" style="fill:#c2571a;font-weight:700">상대의 최적대응</text>`;
+  h += `<polyline points="${H.map(p => X(p[0]) + "," + Y(p[1])).join(" ")}" fill="none" stroke="#1f2430" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+  h += H.map((p, i) => `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${i === H.length - 1 ? 8 : 4}" fill="${i === H.length - 1 ? "#fff" : "#1f2430"}" stroke="#1f2430" stroke-width="3"/>`).join("");
+  h += `<circle cx="${X(30)}" cy="${Y(30)}" r="5" fill="#1f7a4d"/><text x="${X(30) + 10}" y="${Y(30) - 9}" style="fill:#1f7a4d;font-weight:700">쿠르노 균형</text><text x="${X(100)}" y="${Y(0) + 34}" text-anchor="end">내 생산량 q₁</text><text x="${O - 34}" y="${Y(100) - 14}">상대 생산량 q₂</text>`;
+  $("s").innerHTML = h;
+  $("oq").textContent = fmt(+$("q").value); $("br").disabled = $("reset").disabled = !H.length;
+  $("t").innerHTML = `<tr><th>라운드</th><th class="a">q₁</th><th class="b">q₂</th><th>가격</th><th class="a">내 이윤</th><th class="b">상대</th></tr>` + (H.length ? H.map((p, i) => `<tr><td>${i + 1}</td><td>${fmt(p[0])}</td><td>${fmt(p[1])}</td><td>${fmt(price(...p))}</td><td>${fmt(prof(...p))}</td><td>${fmt(prof(p[1], p[0]))}</td></tr>`).slice(-6).reverse().join("") : `<tr><td colspan="6">아직 생산하지 않았습니다.</td></tr>`);
+  if (!H.length) { $("out").textContent = "생산량을 정하고 생산하기를 눌러 보세요. 비교 기준으로 쿠르노 균형의 이윤은 각각 900, 담합의 이윤은 각각 1012.5입니다."; return; }
+  const [a, b] = H[H.length - 1], best = br(b), avg = H.reduce((s, p) => s + prof(...p), 0) / H.length, loss = prof(best, b) - prof(a, b);
+  $("out").innerHTML = `<ul><li>${loss < .5 ? "이번 상대 생산량에 대한 최적대응이었습니다." : `상대가 ${josa(fmt(b), "을", "를")} 생산했으므로 ${josa(fmt(best), "이", "가")} 최적대응이었고, 이윤은 ${josa(fmt(prof(best, b)), "이", "가")} 될 수 있었습니다.`}</li><li>${H.length}라운드 평균 이윤 : <b>${fmt(avg)}</b> (쿠르노 균형 900, 담합 1012.5)</li></ul>`;
+}
+function play(x) { $("q").value = x; H.push([x, rival()]); draw(); }
+$("q").oninput = () => { $("oq").textContent = fmt(+$("q").value); };
+$("go").onclick = () => play(+$("q").value);
+$("br").onclick = () => play(br(H[H.length - 1][1]));
+$("reset").onclick = $("op").onchange = () => { H = []; draw(); };
+draw();
+</script>
+</body>
+</html>

@@ -2,11 +2,11 @@
   <div class="comment-wrapper">
     {% if site.discus-identifier %}
     <div id="disqus_thread" class="article-comments"></div>
-    {% comment %} 이전하기 전 글의 댓글은 옛 주소에 묶여 있어서, 그 글들은 옛 주소로 댓글을 불러온다. {% endcomment %}
+    {% comment %} 이전하기 전 글의 댓글은 옛 주소에 묶여 있어서, 그 글들은 옛 주소로 댓글을 불러온다. 이전한 뒤에 쓴 글에 앞선 날짜를 붙일 때는 머리말에 comments_on_new_site: true 를 넣는다. {% endcomment %}
     {% assign moved = '2026-12-25' %}{% assign written = page.date | date: '%Y-%m-%d' %}
     <script>
       var disqus_config = function () {
-        this.page.url = '{% if written < moved %}https://gaussian37.github.io{{ page.url }}{% else %}{{ page.url | absolute_url }}{% endif %}';
+        this.page.url = '{% if written < moved and page.comments_on_new_site != true %}https://gaussian37.github.io{{ page.url }}{% else %}{{ page.url | absolute_url }}{% endif %}';
       };
       (function() {
           var d = document, s = d.createElement('script');

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 가위바위보</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+svg.drag{cursor:crosshair}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:112px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 가위바위보 삼각형</h1>
+  <p class="mute">삼각형 안을 누르거나 끌어 상대의 비율을 정해 보세요. 색은 그 비율에 대한 최적대응입니다.</p>
+  <div class="grid">
+    <svg id="s" class="drag" viewBox="0 0 400 370" role="img" aria-label="상대의 혼합전략과 최적대응"></svg>
+    <div>
+      <div class="row"><label for="w">바위 승리 점수</label><input id="w" type="range" min="1" max="5" step="0.5" value="1"><output id="ow"></output></div>
+      <div class="bar"><button id="auto" class="main">계속 최적대응</button><button id="ne">균형으로</button></div>
+      <div class="scroll"><table class="num" id="t"></table></div>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const N = ["가위", "바위", "보"], C = ["#1f7a4d", "#2563a8", "#c2571a"], F = ["#d3eddd", "#cfe2f5", "#fbdcc3"], V = [[40, 325], [360, 325], [200, 48]];
+let w = 1, x = [.72, .14, .14], path = [], cnt = 0, timer = null;
+const pt = z => [0, 1].map(k => z.reduce((s, v, i) => s + v * V[i][k], 0));
+const U = z => [-w * z[1] + z[2], w * z[0] - z[2], -z[0] + z[1]];
+const ne = () => [1, 1, w].map(v => v / (2 + w)); // (1, 1, w) / (2 + w)
+const argmax = u => { const m = Math.max(...u); return [0, 1, 2].filter(i => u[i] > m - 1e-9); };
+function clip(i) { // half-plane clipping of the simplex: u_i >= u_j
+  let P = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (const j of [0, 1, 2]) if (j !== i) { const d = z => { const u = U(z); return u[i] - u[j]; }, Q = []; P.forEach((a, k) => { const b = P[(k + 1) % P.length], da = d(a), db = d(b); if (da >= 0) Q.push(a); if (da * db < 0) { const t = da / (da - db); Q.push(a.map((v, m) => v + t * (b[m] - v))); } }); P = Q; }
+  return P;
+}
+function draw() {
+  let h = [0, 1, 2].map(i => { const P = clip(i).map(pt), c = [0, 1].map(k => P.reduce((s, v) => s + v[k], 0) / P.length); return `<polygon points="${P.map(v => v.join(",")).join(" ")}" fill="${F[i]}" stroke="#fff" stroke-width="2"/><text x="${c[0]}" y="${c[1] + 5}" text-anchor="middle" style="font-size:16px;font-weight:700;fill:${C[i]}">${N[i]}</text>`; }).join("");
+  h += `<polygon points="${V.map(v => v.join(",")).join(" ")}" fill="none" stroke="#1f2430" stroke-width="2"/>`;
+  h += `<text x="40" y="348" text-anchor="middle">가위 100%</text><text x="356" y="348" text-anchor="middle">바위 100%</text><text x="200" y="34" text-anchor="middle">보 100%</text>`;
+  if (path.length > 1) h += `<polyline points="${path.map(z => pt(z).map(v => v.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="#1f2430" stroke-width="1.5"/>`;
+  const e = pt(ne()), c = pt(x), u = U(x), b = argmax(u);
+  h += `<circle cx="${e[0]}" cy="${e[1]}" r="6" fill="#1f2430"/><circle cx="${c[0]}" cy="${c[1]}" r="9" fill="#fff" fill-opacity=".8" stroke="#1f2430" stroke-width="3"/>`;
+  $("s").innerHTML = h; $("ow").textContent = fmt(w);
+  $("t").innerHTML = `<tr><th></th><th>상대의 비율</th><th>내가 낼 때 기대보수</th><th>균형 비율</th></tr>` + [0, 1, 2].map(i => `<tr><td style="color:${C[i]};font-weight:600">${N[i]}</td><td>${fmt(x[i] * 100)}%</td><td>${b.includes(i) ? "<b>" + fmt(u[i]) + "</b>" : fmt(u[i])}</td><td>${fmt(ne()[i] * 100)}%</td></tr>`).join("");
+  const m = Math.max(...u);
+  $("out").innerHTML = m < .005 ? "세 기대보수가 모두 0에 가깝습니다. 상대가 균형 비율을 쓰고 있어 이용할 약점이 없습니다." : `최적대응은 <b>${b.map(i => N[i]).join(", ")}</b>이고, 한 판에 평균 ${fmt(m)}점을 얻습니다.` + (cnt ? ` (최적대응 ${cnt}번 반복)` : "");
+}
+function stop() { clearInterval(timer); timer = null; $("auto").textContent = "계속 최적대응"; }
+function set(z) { stop(); x = z; path = []; cnt = 0; draw(); }
+function step() { const b = argmax(U(x))[0], k = 10 + cnt; x = x.map((v, i) => (v * k + (i === b ? 1 : 0)) / (k + 1)); cnt++; path.push(x); }
+function pointer(ev) {
+  const r = $("s").getBoundingClientRect(), k = 400 / r.width, X = (ev.clientX - r.left) * k, Y = (ev.clientY - r.top) * k;
+  const c = (V[0][1] - Y) / (V[0][1] - V[2][1]), b = (X - V[0][0] - c * (V[2][0] - V[0][0])) / (V[1][0] - V[0][0]);
+  let z = [1 - b - c, b, c].map(v => Math.max(0, v)); const s = z[0] + z[1] + z[2]; set(z.map(v => v / s));
+}
+$("s").onpointerdown = ev => { $("s").setPointerCapture(ev.pointerId); pointer(ev); };
+$("s").onpointermove = ev => { if (ev.buttons) pointer(ev); };
+$("w").oninput = ev => { w = +ev.target.value; set(x); };
+$("ne").onclick = () => set(ne());
+$("auto").onclick = () => { if (timer) return stop(); if (!path.length) path = [x]; $("auto").textContent = "멈추기"; timer = setInterval(() => { for (let i = 0; i < 1 + cnt / 40; i++) step(); draw(); if (cnt >= 3000) stop(); }, 60); };
+draw();
+</script>
+</body>
+</html>

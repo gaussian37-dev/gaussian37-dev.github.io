@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 협조가 생기고 무너지는 과정</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;user-select:none}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:132px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-spacing:0;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.k{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.num .best{background:var(--nebg);font-weight:700}
+.num{font-size:13px}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 협조가 생기고 무너지는 과정</h1>
+  <p class="mute">300명이 다섯 전략 중 하나를 가지고 있습니다. 세대마다 보수가 높은 전략을 더 많이 따라 하고, 드물게 전략이 무작위로 바뀝니다.</p>
+  <div class="bar"><button id="go" class="main">200세대 진행</button><button id="reset">처음부터</button><label for="ini">처음 집단</label><select id="ini"><option value="d">대부분 항상 배신</option><option value="u">다섯 전략이 똑같이</option><option value="t">대부분 팃포탯</option><option value="p">대부분 파블로프</option></select></div>
+  <svg id="s" viewBox="0 0 800 260" role="img" aria-label="세대에 따른 전략의 비율"></svg>
+  <div class="bar" id="lg" style="font-size:14px"></div>
+  <div class="grid">
+    <div>
+      <div class="row"><label for="b">협조의 이익 b</label><input id="b" type="range" min="1.2" max="6" step="0.1"><output id="ob"></output></div>
+      <div class="row"><label for="d">다시 만날 확률 δ</label><input id="d" type="range" min="0" max="0.99" step="0.01"><output id="od"></output></div>
+      <div class="row"><label for="e">실수의 확률</label><input id="e" type="range" min="0" max="0.05" step="0.005"><output id="oe"></output></div>
+      <div class="row"><label for="m">돌연변이 확률</label><input id="m" type="range" min="0" max="0.02" step="0.001"><output id="om"></output></div>
+      <p class="mute">협조의 비용 c는 1입니다.</p>
+    </div>
+    <div class="scroll"><table class="num" id="t"></table></div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const NM = ["항상 협조", "항상 배신", "팃포탯", "방아쇠", "파블로프"], CO = ["#8fb8e6", "#c2571a", "#2563a8", "#6b5ca5", "#1f7a4d"], N = 300;
+// Each strategy is a small automaton: action in each state, next state from (own, other) actual moves. 0 = C, 1 = D
+const Q = [{a: [0], n: () => 0}, {a: [1], n: () => 0}, {a: [0, 1], n: (s, x, y) => y}, {a: [0, 1], n: (s, x, y) => s || x || y ? 1 : 0}, {a: [0, 1], n: (s, x, y) => x === y ? 0 : 1}];
+let b = 3, d = .95, e = 0, mu = .002, n, hist, U;
+const pc = x => fmt(x * 100) + "%";
+// Exact expected payoff per round: v = (1-d) r + d M v, solved by elimination
+function pay(A, B) {
+  const k = A.a.length, l = B.a.length, S = k * l, M = Array.from({length: S}, (_, i) => Array.from({length: S + 1}, (_, j) => i === j ? 1 : 0));
+  for (let s = 0; s < k; s++) for (let q = 0; q < l; q++) for (const x of [0, 1]) for (const y of [0, 1]) {
+    const p = (x === A.a[s] ? 1 - e : e) * (y === B.a[q] ? 1 - e : e), i = s * l + q;
+    M[i][A.n(s, x, y) * l + B.n(q, y, x)] -= d * p; M[i][S] += (1 - d) * p * ((y ? 0 : b) - (x ? 0 : 1)); }
+  for (let i = 0; i < S; i++) { let r = i; for (let j = i; j < S; j++) if (Math.abs(M[j][i]) > Math.abs(M[r][i])) r = j; [M[i], M[r]] = [M[r], M[i]];
+    for (let j = 0; j < S; j++) if (j !== i) { const f = M[j][i] / M[i][i]; if (f) for (let c = i; c <= S; c++) M[j][c] -= f * M[i][c]; } }
+  return M[0][S] / M[0][0];
+}
+const INI = {d: [0, 285, 15, 0, 0], u: [60, 60, 60, 60, 60], t: [0, 0, 300, 0, 0], p: [0, 0, 0, 0, 300]};
+function gen() {
+  const f = n.map((_, i) => n.reduce((s, c, j) => s + (c - (i === j ? 1 : 0)) * U[i][j], 0) / (N - 1)), top = Math.max(...f.filter((_, i) => n[i]));
+  const w = n.map((c, i) => c * Math.exp(2 * (f[i] - top))), W = w.reduce((a, c) => a + c, 0), o = [0, 0, 0, 0, 0];
+  for (let i = 0; i < N; i++) { let k = 0; if (Math.random() < mu) k = Math.floor(Math.random() * 5); else { let r = Math.random() * W; for (k = 0; k < 4 && (r -= w[k]) >= 0; k++); while (!w[k]) k = (k + 4) % 5; } o[k]++; }
+  n = o; hist.push(n);
+}
+function table() {
+  U = Q.map(A => Q.map(B => pay(A, B)));
+  $("t").innerHTML = "<tr><th>나 \\ 상대</th>" + NM.map(x => `<th>${x}</th>`).join("") + "</tr>" + NM.map((x, i) => `<tr><td>${x}</td>` + NM.map((_, j) => `<td class="${U[i][j] > Math.max(...U.map(r => r[j])) - 1e-9 ? "best" : ""}">${fmt(U[i][j])}</td>`).join("") + "</tr>").join("");
+}
+function draw() {
+  for (const [k, v] of [["b", b], ["d", d], ["e", e], ["m", mu]]) $(k).value = v;
+  $("ob").textContent = fmt(b); $("od").textContent = fmt(d); $("oe").textContent = pc(e); $("om").textContent = pc(mu);
+  const h = hist.slice(-1001), T = Math.max(200, h.length - 1), WD = innerWidth < 640 ? 420 : 800, X = i => 40 + i / T * (WD - 60), Y = c => 225 - c / N * 200, off = hist.length - h.length; let s = "";
+  const base = h.map(() => 0);
+  if (h.length > 1) NM.forEach((_, j) => { const lo = h.map((v, i) => X(i).toFixed(1) + "," + Y(base[i]).toFixed(1)); h.forEach((v, i) => base[i] += v[j]); const hi = h.map((v, i) => X(i).toFixed(1) + "," + Y(base[i]).toFixed(1)).reverse(); s += `<polygon points="${lo.concat(hi).join(" ")}" fill="${CO[j]}"/>`; });
+  for (const y of [0, .5, 1]) s += `<text x="34" y="${Y(y * N) + 4}" text-anchor="end">${y * 100}%</text>`;
+  for (let i = 0; i <= 4; i++) s += `<text x="${X(T * i / 4)}" y="243" text-anchor="middle">${off + T * i / 4}</text>`;
+  $("s").setAttribute("viewBox", `0 0 ${WD} 260`); $("s").innerHTML = s + `<path d="M40 25V225H${WD - 20}" fill="none" stroke="#1f2430"/><text x="${WD / 2 + 10}" y="257" text-anchor="middle">세대</text><text x="40" y="15">전략의 비율</text>` + (h.length > 1 ? "" : `<text x="${WD / 2 + 10}" y="130" text-anchor="middle" style="font-size:16px">"200세대 진행"을 눌러 보세요</text>`);
+  $("lg").innerHTML = NM.map((x, i) => `<span><span class="k" style="background:${CO[i]}"></span>${x} ${Math.round(n[i] / N * 100)}%</span>`).join("");
+  let co = 0; // average payoff as a share of full cooperation
+  n.forEach((a, i) => n.forEach((c, j) => { co += a * (c - (i === j ? 1 : 0)) * U[i][j]; })); co /= N * (N - 1) * (b - 1);
+  const li = [`<b>${hist.length - 1}세대 : 집단의 평균 보수는 모두 협조할 때의 ${Math.round(co * 100)}%입니다.</b>`];
+  li.push(d > 1 / b ? `δ = ${fmt(d)}가 c/b = ${fmt(1 / b)}보다 크므로, 실수가 없으면 팃포탯과 방아쇠가 배신자를 막아 낼 수 있습니다.` : `δ = ${fmt(d)}가 c/b = ${fmt(1 / b)}보다 크지 않아 협조가 유지되기 어렵습니다.`);
+  const st = NM.filter((_, j) => U.every((r, i) => i === j || r[j] < U[j][j] - 1e-9));
+  li.push(`이 다섯 전략 안에서 자기 자신에 대한 유일한 최적대응 : ${st.length ? st.join(", ") : "없음"}`);
+  $("out").innerHTML = "<ul>" + li.map(x => `<li>${x}</li>`).join("") + "</ul>";
+}
+function reset() { n = INI[$("ini").value].slice(); hist = [n]; table(); draw(); }
+$("go").onclick = () => { for (let i = 0; i < 200; i++) gen(); draw(); };
+$("reset").onclick = reset; $("ini").onchange = reset;
+$("b").oninput = x => { b = +x.target.value; table(); draw(); }; $("d").oninput = x => { d = +x.target.value; table(); draw(); };
+$("e").oninput = x => { e = +x.target.value; table(); draw(); }; $("m").oninput = x => { mu = +x.target.value; draw(); };
+addEventListener("resize", draw);
+reset();
+</script>
+</body>
+</html>

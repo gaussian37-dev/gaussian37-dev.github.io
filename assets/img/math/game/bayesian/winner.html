@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 승자의 저주</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:132px 1fr 52px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+.big{font-size:26px;font-weight:700;line-height:1.3}
+.box{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin:8px 0}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 승자의 저주 체험하기</h1>
+  <p class="mute">최고가 밀봉입찰입니다. 실제 가치는 모두에게 같고 아무도 모릅니다. 각자의 추정치는 실제 가치에서 최대 ±30까지 벗어납니다.</p>
+  <div class="grid">
+    <div>
+      <div class="row"><label for="n">전체 회사 수</label><input id="n" type="range" min="2" max="20" step="1" value="5"><output id="on"></output></div>
+      <div class="row"><label for="o" class="b">다른 회사가 낮추는 폭</label><input id="o" type="range" min="0" max="45" step="1" value="10"><output id="oo"></output></div>
+      <div class="box">내 추정치 <div class="big a" id="x"></div></div>
+      <div class="row"><label for="d" class="a">내가 낮추는 폭</label><input id="d" type="range" min="0" max="45" step="1" value="5"><output id="od"></output></div>
+      <div class="bar"><button id="go" class="main">금액 내기</button><button id="many">같은 방법으로 1000번</button><button id="reset">기록 지우기</button></div>
+    </div>
+    <div>
+      <svg id="s" viewBox="0 0 400 190" role="img" aria-label="실제 가치와 각 회사의 추정치"></svg>
+      <table class="num" id="t"></table>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const w = 30; let W, e, last, H;
+const N = () => +$("n").value, err = () => (Math.random() * 2 - 1) * w;
+function deal() { W = 80 + Math.random() * 120; e = err(); }
+function round() { const E = [e, ...Array.from({length: N() - 1}, err)], b = E.map((z, i) => W + z - (i ? +$("o").value : +$("d").value)); let k = 0; b.forEach((z, i) => { if (z > b[k]) k = i; }); const u = W - b[k]; H.n++; H.all += u; H.err += E[k]; if (k === 0) { H.win++; H.u += u; } return {E, b, k, u, W}; }
+function draw() {
+  $("on").textContent = N() + "곳"; $("oo").textContent = $("o").value; $("od").textContent = $("d").value; $("x").textContent = fmt(Math.round((W + e) * 10) / 10);
+  let g = "";
+  if (last) {
+    const X = v => 200 + (v - last.W) / 80 * 185;
+    g = `<path d="M15 95H385" stroke="#b9c0ca" stroke-width="2"/><path d="M200 32V108" stroke="#1f7a4d" stroke-width="3"/><text x="200" y="22" text-anchor="middle" style="fill:#1f7a4d;font-weight:700">실제 가치 ${fmt(last.W)}</text>`;
+    last.E.forEach((z, i) => g += `<circle cx="${X(last.W + z)}" cy="95" r="${i ? 6 : 8}" fill="${i ? "#c2571a" : "#2563a8"}" fill-opacity=".75"/>`);
+    const bx = X(last.b[last.k]); g += `<path d="M${bx} 112l-7 14h14z" fill="#1f2430"/><text x="${Math.min(330, Math.max(70, bx))}" y="144" text-anchor="middle" style="fill:#1f2430;font-weight:700">낙찰 금액 ${fmt(last.b[last.k])}</text><text x="200" y="180" text-anchor="middle">원은 추정치 (파랑 : 나, 주황 : 다른 회사)</text>`;
+  } else g = `<text x="200" y="95" text-anchor="middle">금액을 내면 실제 가치가 공개됩니다.</text>`;
+  $("s").innerHTML = g;
+  const n = N(), th = w * (n - 1) / (n + 1);
+  $("t").innerHTML = `<tr><th>${H.n}번의 기록</th><th>평균</th></tr><tr><td>내가 이긴 횟수</td><td>${H.win}번</td></tr><tr><td>내가 이겼을 때의 이익</td><td>${H.win ? fmt(H.u / H.win) : "–"}</td></tr><tr><td>이긴 회사의 이익 (누구든)</td><td>${H.n ? fmt(H.all / H.n) : "–"}</td></tr><tr><td>이긴 회사의 추정 오차</td><td>${H.n ? fmt(H.err / H.n) : "–"}</td></tr><tr><td>모두 똑같이 낮출 때의 손익분기 폭</td><td>${fmt(th)}</td></tr>`;
+}
+function clear() { H = {n: 0, win: 0, u: 0, all: 0, err: 0}; last = null; }
+$("n").oninput = $("o").oninput = $("d").oninput = () => { if (H.n) { clear(); $("out").textContent = "조건이 바뀌어 기록을 새로 시작합니다."; } draw(); };
+$("go").onclick = () => { last = round(); const L = last; $("out").innerHTML = `${L.k === 0 ? "이겼습니다." : "다른 회사가 이겼습니다."} 이긴 회사는 실제 가치가 ${fmt(L.W)}인 물건을 ${fmt(L.b[L.k])}에 사서 <b>${L.u >= 0 ? fmt(L.u) + "의 이익" : fmt(-L.u) + "의 손해"}</b>를 보았습니다. 이긴 회사의 추정치는 실제보다 ${fmt(Math.abs(L.E[L.k]))}만큼 ${L.E[L.k] >= 0 ? "높았습니다" : "낮았습니다"}.`; deal(); draw(); };
+$("many").onclick = () => { for (let i = 0; i < 1000; i++) { last = round(); deal(); } $("out").innerHTML = `1000번 진행했습니다. 내가 이겼을 때의 평균 이익은 <b>${H.win ? fmt(H.u / H.win) : "없음"}</b>, 이긴 회사 전체의 평균 이익은 <b>${fmt(H.all / H.n)}</b>입니다. 균형에서는 모두 30을 낮추고 이긴 회사의 평균 이익이 ${josa(fmt(2 * w / (N() + 1)), "이", "가")} 됩니다.`; draw(); };
+$("reset").onclick = () => { clear(); $("out").textContent = "기록을 지웠습니다."; draw(); };
+deal(); clear(); $("out").textContent = "추정치에서 얼마나 낮추어 쓸지 정하고 금액 내기를 눌러 보세요."; draw();
+</script>
+</body>
+</html>

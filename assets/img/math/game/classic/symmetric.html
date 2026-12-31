@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 대칭 2×2 게임</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+svg.drag{cursor:crosshair}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:112px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+
+.mat td{min-width:104px;font-weight:600;font-size:16px;padding:8px}.mat td.ne{background:var(--nebg);border-color:var(--ne)}
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 대칭 2×2 게임의 종류 바꾸기</h1>
+  <p class="mute">네 숫자를 바꾸거나 지도의 점을 끌어 보세요. 점을 끌면 T와 P가 바뀝니다.</p>
+  <div class="bar"><label for="ex">예제</label><select id="ex"></select></div>
+  <div class="grid">
+    <svg id="s" class="drag" viewBox="0 0 400 400" role="img" aria-label="두 차이의 부호로 나눈 게임 지도"></svg>
+    <div>
+      <div id="rows"></div>
+      <div class="scroll"><table class="mat" id="m"></table></div>
+    </div>
+  </div>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+const EX = {"죄수의 딜레마 (카페 가격)":[6,2,8,4,"정가","할인"], "교착 게임 (공동 배달)":[2,1,5,4,"공동","각자"], "매와 비둘기 (좁은 다리)":[2,0,4,-1,"양보","직진"], "조정 게임 (충전 단자)":[3,0,0,2,"규격 A","규격 B"], "사슴사냥 (공동 프로젝트)":[5,0,3,3,"공동","단독"]};
+const KEY = ["R","S","T","P"], DESC = ["R : (1, 1)", "S : (1, 2)", "T : (2, 1)", "P : (2, 2)"], M = 8;
+let v = [6,2,8,4], nm = ["정가","할인"];
+const pr = (i, a, b) => `(${nm[i]}, ${nm[i]})` + (hasFinal(nm[i]) ? a : b), pn = x => x < 0 ? `(${fmt(x)})` : fmt(x);
+const r1 = x => Math.round(x * 10) / 10, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const X = d => 200 + clamp(d, -M, M) * 23, Y = d => 200 - clamp(d, -M, M) * 23;
+$("ex").innerHTML = Object.keys(EX).map(k => `<option>${k}</option>`).join("") + "<option hidden>직접 입력</option>";
+$("rows").innerHTML = KEY.map((k, i) => `<div class="row"><label for="${k}">${DESC[i]}</label><input id="${k}" type="range" min="-10" max="10" step="0.5"><output id="o${k}"></output></div>`).join("");
+function draw() {
+  const [R, S, T, P] = v, d1 = r1(R - T), d2 = r1(P - S);
+  KEY.forEach((k, i) => { $(k).value = v[i]; $("o" + k).textContent = fmt(v[i]); });
+  const ne = [[d1 >= 0, d1 <= 0 && d2 <= 0], [d1 <= 0 && d2 <= 0, d2 >= 0]], A = [[R, S], [T, P]];
+  $("m").innerHTML = `<tr><th></th>${nm.map(n => `<th class="b">${n}</th>`).join("")}</tr>` + nm.map((n, i) => `<tr><th class="a">${n}</th>` + [0, 1].map(j => `<td class="${ne[i][j] ? "ne" : ""}"><span class="tag">${ne[i][j] ? "내쉬균형" : ""}</span><span class="a">${fmt(A[i][j])}</span>, <span class="b">${fmt(A[j][i])}</span></td>`).join("") + "</tr>").join("");
+  const q = (x, y, f, a, b, dy) => `<rect x="${x}" y="${y}" width="184" height="184" fill="${f}"/><text x="${x + 92}" y="${y + dy}" text-anchor="middle" style="fill:#1f2430;font-weight:700">${a}</text><text x="${x + 92}" y="${y + dy + 18}" text-anchor="middle">${b}</text>`;
+  $("s").innerHTML = q(16, 16, "#fdeadb", "두 번째 전략이 우월", "균형 (2, 2)", 22) + q(200, 16, "#dff3e7", "조정 게임", "균형 (1, 1), (2, 2)", 22) + q(16, 200, "#e3effb", "매와 비둘기 게임", "균형 (1, 2), (2, 1)", 154) + q(200, 200, "#f3f4f6", "첫 번째 전략이 우월", "균형 (1, 1)", 154) +
+    `<path d="M16 200H384M200 16V384" stroke="#1f2430" stroke-width="1.5"/><text x="382" y="194" text-anchor="end">Δ₁ = R − T</text><text x="206" y="12">Δ₂ = P − S</text><circle cx="${X(d1)}" cy="${Y(d2)}" r="9" fill="#fff" stroke="#1f2430" stroke-width="3"/>`;
+  const li = [`Δ₁ = ${fmt(R)} − ${pn(T)} = ${fmt(d1)}, Δ₂ = ${fmt(P)} − ${pn(S)} = ${fmt(d2)}`];
+  let kind;
+  if (d1 === 0 || d2 === 0) kind = "경계에 있는 게임입니다. 보수가 같은 전략이 있어 약한 비교만 가능합니다.";
+  else if (d1 > 0 && d2 > 0) kind = R > T && T >= P && P > S ? "조정 게임이며, 혼자 협조하면 손해인 사슴사냥 게임입니다." : "조정 게임입니다. 상대와 같은 전략을 고르는 것이 좋습니다.";
+  else if (d1 < 0 && d2 < 0) kind = "매와 비둘기 게임입니다. 상대와 다른 전략을 고르는 것이 좋습니다.";
+  else if (d1 < 0) kind = R > P ? `죄수의 딜레마입니다. ${pr(1, "이", "가")} 균형이지만 ${pr(0, "이", "가")} 두 사람 모두에게 더 좋습니다.` : `${T > P && P > R ? "교착 게임입니다. " : ""}${josa(nm[1], "이", "가")} 강우월전략입니다. 균형이 (${nm[0]}, ${nm[0]})보다 나쁘지 않으므로 딜레마는 아닙니다.`;
+  else kind = P > R ? `전략의 순서만 바뀐 죄수의 딜레마입니다. ${pr(0, "이", "가")} 균형이지만 ${pr(1, "이", "가")} 두 사람 모두에게 더 좋습니다.` : `${S > R && R > P ? "전략의 순서만 바뀐 교착 게임입니다. " : ""}${josa(nm[0], "이", "가")} 강우월전략입니다. 균형이 (${nm[1]}, ${nm[1]})보다 나쁘지 않으므로 딜레마는 아닙니다.`;
+  li.unshift("<b>" + kind + "</b>");
+  if (d1 > 0 && d2 > 0) {
+    const p = d2 / (d1 + d2), k = R === P ? -1 : R > P ? 0 : 1, w = d1 === d2 ? -1 : d1 > d2 ? 0 : 1;
+    li.push(`상대가 ${josa(nm[0], "을", "를")} 고를 확률이 p* = ${fmt(p)}보다 크다고 믿으면 ${josa(nm[0], "이", "가")} 유리합니다.`);
+    li.push(`보수우월 : ${k < 0 ? "두 균형이 같음" : `(${nm[k]}, ${nm[k]})`}, 위험우월 : ${w < 0 ? "두 균형이 같음" : `(${nm[w]}, ${nm[w]})`}`);
+  }
+  $("out").innerHTML = "<ul>" + li.map(x => `<li>${x}</li>`).join("") + "</ul>";
+}
+const own = () => { $("ex").selectedIndex = 4; };
+KEY.forEach((k, i) => { $(k).oninput = e => { v[i] = +e.target.value; own(); draw(); }; });
+$("ex").onchange = e => { const x = EX[e.target.value]; v = x.slice(0, 4); nm = x.slice(4); draw(); };
+function pointer(e) { const r = $("s").getBoundingClientRect(), k = 400 / r.width, h = x => Math.round(x * 2) / 2;
+  const d1 = h(clamp(((e.clientX - r.left) * k - 200) / 23, -M, M)), d2 = h(clamp((200 - (e.clientY - r.top) * k) / 23, -M, M));
+  v[2] = clamp(v[0] - d1, -10, 10); v[3] = clamp(v[1] + d2, -10, 10); own(); draw(); }
+$("s").onpointerdown = e => { $("s").setPointerCapture(e.pointerId); pointer(e); };
+$("s").onpointermove = e => { if (e.buttons) pointer(e); };
+draw();
+</script>
+</body>
+</html>

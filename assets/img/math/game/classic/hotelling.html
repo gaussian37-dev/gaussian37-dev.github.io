@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>게임이론 호텔링 모형</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{--p1:#2563a8;--p2:#c2571a;--p1bg:#e3effb;--p2bg:#fdeadb;--ne:#1f7a4d;--nebg:#dff3e7;--line:#d5d9e0;--mute:#666d78;--ink:#1f2430}
+*{box-sizing:border-box}
+body{margin:0;padding:14px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;color:var(--ink);background:#fff;word-break:keep-all}
+.lab{border:1px solid var(--line);border-radius:10px;padding:16px}
+h1{font-size:17px;margin:0 0 4px}
+p{margin:0 0 10px}
+.mute{color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:inherit;font-size:14px;min-height:36px;padding:4px 12px;border:1px solid #b9c0ca;border-radius:7px;background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){background:#f1f4f8}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--p1);border-color:var(--p1);color:#fff}
+button.main:hover:not(:disabled){background:#1d5190}
+button[aria-pressed=true]{background:#e8edf4;border-color:var(--p1);font-weight:600}
+:focus-visible{outline:3px solid #8db8e8;outline-offset:1px}
+input{font:inherit}
+.scroll{overflow-x:auto}
+table{border-collapse:separate;border-spacing:4px;margin:0 auto}
+th{font-weight:600;font-size:14px;padding:2px}
+td{border:1px solid var(--line);border-radius:7px;padding:6px 5px;text-align:center;white-space:nowrap}
+td input{width:46px;min-height:34px;text-align:center;border:1px solid transparent;border-radius:6px;background:transparent;font-weight:600;font-size:16px}
+td input:hover{border-color:#b9c0ca}
+td input:focus{background:#fff;border-color:#8db8e8}
+td input.bad{border-color:#c62828;background:#fff}
+.a{color:var(--p1)}.b{color:var(--p2)}
+td input.a{margin-right:3px}td input.b{margin-left:3px}
+input.a.br{background:var(--p1bg);box-shadow:inset 0 0 0 2px var(--p1)}
+input.b.br{background:var(--p2bg);box-shadow:inset 0 0 0 2px var(--p2)}
+.name{width:84px;min-height:32px;text-align:center;border:1px solid var(--line);border-radius:6px;font-weight:600;font-size:14px;background:#fff}
+.out{background:#f6f8fa;border-radius:8px;padding:10px 14px;margin-top:12px}
+.out ul{margin:0;padding-left:18px}.out li{margin:3px 0}
+.tag{display:block;font-size:12px;font-weight:700;color:var(--ne);min-height:19px;line-height:19px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+svg{width:100%;height:auto;display:block;touch-action:none;user-select:none}
+svg.drag{cursor:crosshair}
+svg text{font-size:13px;fill:var(--mute)}
+.row{display:grid;grid-template-columns:112px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:14px}
+input[type=range]{width:100%;min-height:28px}
+.row output{text-align:right;font-weight:600}
+svg .big{font-size:16px}
+@media(max-width:640px){svg .big{font-size:26px}}
+.num{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.num th,.num td{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:5px 6px;text-align:right}
+.num th:first-child,.num td:first-child{text-align:left}
+
+</style>
+</head>
+<body>
+<div class="lab">
+  <h1>실습 : 해변의 가게 위치 옮기기</h1>
+  <p class="mute">동그라미를 끌어 가게를 옮겨 보세요. 색칠된 넓이가 각 가게의 손님입니다. 가게를 고른 뒤 방향키로도 옮길 수 있습니다.</p>
+  <div class="bar"><label for="n">가게</label><select id="n"><option value="2">2개</option><option value="3">3개</option></select><label for="f">손님 분포</label><select id="f"><option value="u">고르게</option><option value="l">왼쪽에 몰림</option></select><button id="step">한 가게씩 옮기기</button><button id="auto" class="main">자동으로 옮기기</button></div>
+  <svg id="s" viewBox="0 0 800 250" role="group" aria-label="해변과 가게 위치"></svg>
+  <table class="num" id="t"></table>
+  <div class="out" id="out" aria-live="polite"></div>
+</div>
+<script>const $ = id => document.getElementById(id);
+const fmt = v => String(Math.round(v * 100) / 100).replace("-", "\u2212");
+// Korean particles: pick by the final consonant of the last character
+const hasFinal = w => { const c = w.trim().slice(-1), k = c.charCodeAt(0) - 0xac00;
+  return k >= 0 && k < 11172 ? k % 28 > 0 : /[LMNRlmnr013678]/.test(c); };
+const josa = (w, withFinal, without) => w + (hasFinal(w) ? withFinal : without);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+// The post and this file share an origin, so the frame can fit its own height.
+function fit() {
+  try { if (window.frameElement) window.frameElement.style.height = document.querySelector(".lab").offsetHeight + 30 + "px"; } catch (e) {}
+}
+new ResizeObserver(fit).observe(document.querySelector(".lab"));
+
+// Positions live on a 0.01 grid; the density is 1 or 2(1 - x).
+const COL = ["#2563a8", "#c2571a", "#1f7a4d"], BG = ["#cfe1f5", "#f9d9bf", "#c9ead7"], N = 100;
+let x = [20, 75], den = "u", timer = null, turn = 0, act = null;
+const F = t => den === "u" ? t : 2 * t - t * t, f = t => den === "u" ? 1 : 2 * (1 - t), X = t => 40 + t * 720;
+function cells(z) { const p = [...new Set(z)].sort((a, b) => a - b); return p.map((v, i) => [v, i ? (p[i - 1] + v) / 200 : 0, i < p.length - 1 ? (v + p[i + 1]) / 200 : 1]); }
+function shares(z) { const c = cells(z); return z.map(v => { const [, a, b] = c.find(k => k[0] === v); return (F(b) - F(a)) / z.filter(w => w === v).length; }); }
+function best(i) { let b = shares(x)[i], at = x[i]; for (let v = 0; v <= N; v++) { const z = [...x]; z[i] = v; const s = shares(z)[i]; if (s > b + 1e-9) { b = s; at = v; } } return [at, b]; }
+function walk() { const c = cells(x); let s = 0; for (let k = 0; k < 2000; k++) { const t = (k + .5) / 2000; s += Math.min(...c.map(v => Math.abs(v[0] / 100 - t))) * f(t) / 2000; } return s; }
+function draw() {
+  const sh = shares(x), c = cells(x), H = t => 170 - f(t) * (den === "u" ? 90 : 62); let h = "";
+  c.forEach(([v, a, b]) => { const own = x.map((w, i) => i).filter(i => x[i] === v); own.forEach((i, k) => { const l = a + (b - a) * k / own.length, r = a + (b - a) * (k + 1) / own.length; h += `<polygon points="${X(l)},170 ${X(l)},${H(l)} ${X(r)},${H(r)} ${X(r)},170" fill="${BG[own.length > 1 ? own[0] : i]}"${own.length > 1 ? ' fill-opacity=".6"' : ""}/>`; }); });
+  c.slice(0, -1).forEach(k => { h += `<path d="M${X(k[2])} 40V170" stroke="#666d78" stroke-width="2" stroke-dasharray="6 5"/>`; });
+  h += `<path d="M${X(0)} 170H${X(1)}" stroke="#1f2430" stroke-width="2"/>`;
+  for (const t of [0, .25, .5, .75, 1]) h += `<text x="${X(t)}" y="240" text-anchor="middle" class="big">${t}</text>`;
+  const m = den === "u" ? .5 : 1 - Math.SQRT1_2; h += `<path d="M${X(m)} 176V222" stroke="#1f2430" stroke-width="1.5"/><text x="${X(m)}" y="30" text-anchor="middle" class="big" style="font-weight:700">손님의 중앙 ${fmt(m)}</text>`;
+  x.forEach((v, i) => { const k = x.slice(0, i).filter(w => w === v).length; h += `<g data-i="${i}" tabindex="0" role="slider" aria-label="가게 ${i + 1} 위치" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${v / 100}" style="cursor:grab"><circle cx="${X(v / 100)}" cy="${170 + k * 22}" r="15" fill="${COL[i]}" stroke="#fff" stroke-width="3"/><text x="${X(v / 100)}" y="${175 + k * 22}" text-anchor="middle" style="fill:#fff;font-weight:700;font-size:15px">${i + 1}</text></g>`; });
+  $("s").innerHTML = h;
+  $("t").innerHTML = `<tr><th>가게</th><th>위치</th><th>손님</th></tr>` + x.map((v, i) => `<tr><td style="color:${COL[i]};font-weight:600">가게 ${i + 1}</td><td>${fmt(v / 100)}</td><td>${fmt(sh[i] * 100)}%</td></tr>`).join("");
+  const mv = x.map((_, i) => [i, ...best(i)]).filter(k => k[2] - sh[k[0]] > 1e-6);
+  $("out").innerHTML = "<ul><li>" + (mv.length ? mv.map(k => `가게 ${k[0] + 1}${k[0] === 1 ? "는" : "은"} ${fmt(k[1] / 100)}${/[036]$/.test(fmt(k[1] / 100)) ? "으로" : "로"} 옮기면 손님이 ${fmt(sh[k[0]] * 100)}%에서 ${fmt(k[2] * 100)}%로 늘어납니다.`).join(" ") : "<b>어느 가게도 혼자 옮겨서 손님을 늘릴 수 없습니다. 내쉬균형입니다.</b>") + `</li><li>손님이 걷는 평균 거리 : ${walk().toFixed(3)}</li></ul>`;
+  return mv;
+}
+function stop() { clearInterval(timer); timer = null; $("auto").textContent = "자동으로 옮기기"; }
+function step() { for (let k = 0; k < x.length; k++) { const i = turn++ % x.length, [v, s] = best(i); if (s > shares(x)[i] + 1e-9) { x[i] = v; draw(); return true; } } return false; }
+$("step").onclick = () => { stop(); step(); };
+$("auto").onclick = () => { if (timer) return stop(); let k = 0; $("auto").textContent = "멈추기"; timer = setInterval(() => { if (!step() || ++k >= 80) stop(); }, 250); };
+$("n").onchange = e => { stop(); turn = 0; x = e.target.value === "2" ? [20, 75] : [20, 50, 80]; draw(); };
+$("f").onchange = e => { stop(); den = e.target.value; draw(); };
+const at = e => { const r = $("s").getBoundingClientRect(); return Math.min(N, Math.max(0, Math.round(((e.clientX - r.left) * 800 / r.width - 40) / 7.2))); };
+$("s").onpointerdown = e => { const v = at(e); stop(); const g = e.target.closest("g"); act = g ? +g.dataset.i : x.map((w, i) => [Math.abs(w - v), i]).sort((a, b) => a[0] - b[0])[0][1]; $("s").setPointerCapture(e.pointerId); x[act] = v; draw(); };
+$("s").onpointermove = e => { if (act !== null && e.buttons) { x[act] = at(e); draw(); } };
+$("s").onpointerup = $("s").onpointercancel = () => { act = null; };
+$("s").onkeydown = e => { const g = e.target.closest("g"), d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (!g || !d) return; e.preventDefault(); stop(); const i = +g.dataset.i; x[i] = Math.min(N, Math.max(0, x[i] + d)); draw(); $("s").querySelector(`g[data-i="${i}"]`).focus(); };
+draw();
+</script>
+</body>
+</html>
